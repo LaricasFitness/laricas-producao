@@ -1692,6 +1692,7 @@ export function HistoricoCompras({ revenda = false } = {}) {
   const [editModal, setEditModal] = useState(null) // compra a editar
   // Busca por NF: procura em todas as datas, não só no mês escolhido
   const [buscaTxt, setBuscaTxt] = useState('')
+  const [filtroCadeado, setFiltroCadeado] = useState('todos') // todos | aberto | fechado
   const [todasComNF, setTodasComNF] = useState(null) // carregadas na 1ª busca
   const busca = lerBuscaNF(buscaTxt)
 
@@ -1733,7 +1734,8 @@ export function HistoricoCompras({ revenda = false } = {}) {
     load()
   }
 
-  const lista = busca ? (todasComNF || []).filter(c => nfCombina(c.numero_nf, busca)) : compras
+  const lista = (busca ? (todasComNF || []).filter(c => nfCombina(c.numero_nf, busca)) : compras)
+    .filter(c => filtroCadeado === 'todos' || conferido(c) === (filtroCadeado === 'fechado'))
   const totalMes = lista.reduce((s,c)=>s+(parseFloat(c.custo_total)||0),0)
 
   return (
@@ -1751,6 +1753,11 @@ export function HistoricoCompras({ revenda = false } = {}) {
           style={{ width: 250, fontSize: 13 }} />
         <input type="month" className="form-input" value={mes} onChange={e=>setMes(e.target.value)} disabled={!!busca}
           title={busca ? 'A busca por NF procura em todos os meses' : undefined} style={{width:160,fontSize:13,opacity:busca?.5:1}} />
+        <select className="form-input" value={filtroCadeado} onChange={e => setFiltroCadeado(e.target.value)} title="Cadeado da compra (conferida ou não)" style={{ width: 210, fontSize: 13 }}>
+              <option value="todos">Cadeado: todos</option>
+              <option value="aberto">🔓 Abertos (não conferidos)</option>
+              <option value="fechado">🔒 Fechados (conferidos)</option>
+            </select>
         <button className="btn btn-ghost btn-sm" onClick={()=>setXmlModal(true)}><Upload size={13}/> Importar XML</button>
         <button className="btn btn-ghost btn-sm" onClick={()=>setCompraModal(true)}><Plus size={13}/> Registrar manual</button>
         <button className="btn btn-primary btn-sm" onClick={()=>setFotoModal(true)}>📷 Lançar pela foto da NF</button>
@@ -1767,7 +1774,7 @@ export function HistoricoCompras({ revenda = false } = {}) {
         <>
           {lista.length===0 ? (
             <div style={{padding:32,textAlign:'center',color:'var(--gray-300)'}}>
-              {busca ? 'Nenhuma compra com essa nota fiscal' : 'Nenhuma compra registrada neste mês'}
+              {busca ? 'Nenhuma compra com essa nota fiscal' : filtroCadeado !== 'todos' ? `Nenhuma compra com o cadeado ${filtroCadeado} neste mês` : 'Nenhuma compra registrada neste mês'}
             </div>
           ) : (
             <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>

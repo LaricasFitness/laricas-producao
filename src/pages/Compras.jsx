@@ -533,6 +533,7 @@ export default function Compras() {
   const [fim, setFim] = useState(hoje.toISOString().slice(0,10))
   const [filtroForn, setFiltroForn] = useState('')
   const [filtroTipo, setFiltroTipo] = useState('todos') // todos | rotulo | embalagem | outros
+  const [filtroCadeado, setFiltroCadeado] = useState('todos') // todos | aberto | fechado
   const [recebimentos, setRecebimentos] = useState([])
   const [pagando, setPagando] = useState(null)
   const [pedidos, setPedidos] = useState([])
@@ -581,6 +582,7 @@ export default function Compras() {
   const base = busca ? (todosComNF || []).filter(r => nfCombina(r.numero_nf, busca)) : recebimentos
   const recFiltrados = base.filter(r => {
     if (filtroForn && r.fornecedor_id !== filtroForn) return false
+    if (filtroCadeado !== 'todos' && conferido(r) !== (filtroCadeado === 'fechado')) return false
     if (filtroTipo === 'todos') return true
     return (r.recebimento_itens || []).some(i => {
       if (filtroTipo === 'outros') return !i.embalagens
@@ -627,6 +629,16 @@ export default function Compras() {
             <select className="form-input" value={filtroForn} onChange={e => setFiltroForn(e.target.value)}>
               <option value="">Todos</option>
               {fornecedores.map(f => <option key={f.id} value={f.id}>{f.nome_fantasia || f.razao_social}</option>)}
+            </select>
+          </div>
+
+          {/* Filtro cadeado */}
+          <div className="form-group">
+            <label className="form-label">Cadeado</label>
+            <select className="form-input" value={filtroCadeado} onChange={e => setFiltroCadeado(e.target.value)} title="Cadeado da compra (conferida ou não)">
+              <option value="todos">Todos</option>
+              <option value="aberto">🔓 Abertos (não conferidos)</option>
+              <option value="fechado">🔒 Fechados (conferidos)</option>
             </select>
           </div>
 
