@@ -9,6 +9,7 @@
 -- PESO MÉDIO: 100 g por limão (Taiti). Se pesar alguns limões na contagem de hoje (ex.: 10 limões ÷ 10),
 -- troque o 100 na linha "peso numeric := 100" antes de rodar.
 -- Não mexe em fechamento_cmv (outubro fechado continua como está).
+-- Compra com o cadeado fechado (ex.: NF 038401 do Sacolão) é convertida e o cadeado volta fechado, com a mesma data e responsável.
 -- Só roda se o limão ainda estiver em "un" (pode rodar de novo sem efeito).
 
 DO $$
@@ -24,12 +25,21 @@ BEGIN
     RETURN;
   END IF;
 
+  -- compras conferidas (cadeado fechado): guarda quem e quando conferiu, abre o cadeado só para esta conversão
+  -- (a trava trava_conferido permite a edição que abre o cadeado) e fecha de novo com os mesmos dados
+  CREATE TEMP TABLE IF NOT EXISTS _limao_cadeado (id uuid, conferido_em timestamptz, conferido_por text) ON COMMIT DROP;
+  INSERT INTO _limao_cadeado SELECT id, conferido_em, conferido_por FROM mp_compras WHERE materia_prima_id = mp AND conferido_em IS NOT NULL;
+
   -- compras: unidades → gramas (registradas como "unidade com <peso> g")
   UPDATE mp_compras
      SET quantidade = quantidade * peso,
          unidade_compra = 'unidade', conteudo_embalagem = peso, unidade_conteudo = 'g',
-         observacao = trim(coalesce(observacao, '') || ' [convertido de un para g: ' || peso || ' g por limão]')
+         observacao = trim(coalesce(observacao, '') || ' [convertido de un para g: ' || peso || ' g por limão]'),
+         conferido_em = NULL, conferido_por = NULL
    WHERE materia_prima_id = mp;
+
+  UPDATE mp_compras c SET conferido_em = t.conferido_em, conferido_por = t.conferido_por
+    FROM _limao_cadeado t WHERE c.id = t.id;
 
   -- vínculo da NF do Sacolão: continua lendo em unidades, agora com o peso de cada uma
   UPDATE nf_vinculos
