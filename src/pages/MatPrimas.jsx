@@ -66,6 +66,31 @@ async function parcelaNoSaldo(compra) {
   return parseFloat(compra.quantidade) || 0
 }
 
+// Compra corrigida (ou apagada) depois de uma contagem: a contagem guardou uma foto do saldo do sistema
+// (estoque_sistema) e do custo (custo_unitario) com o lançamento errado, e é essa foto que dá a diferença
+// e o valor contado no histórico da conferência. Corrige a foto da primeira contagem que absorveu a
+// compra: o saldo pela diferença de quantidade e o custo pelo preço médio daquele momento (mesma regra
+// do recalcularCustoMP: compras dos 30 dias anteriores). Não mexe no número contado nem no estoque atual.
+async function corrigirContagemPosterior(compra, qtdNova) {
+  const mpId = compra.materia_prima_id
+  if (!mpId || !compra.criado_em) return
+  const { data: confs } = await supabase.from('conferencia_mp')
+    .select('id, data_conferencia, estoque_sistema, criado_em').eq('materia_prima_id', mpId)
+    .gt('criado_em', compra.criado_em).order('criado_em').limit(1)
+  const c = confs?.[0]
+  if (!c) return
+  const de = new Date(c.data_conferencia + 'T12:00:00'); de.setDate(de.getDate() - 30)
+  const { data: rec } = await supabase.from('mp_compras').select('quantidade, custo_total')
+    .eq('materia_prima_id', mpId).gte('data_compra', de.toISOString().slice(0, 10)).lte('criado_em', c.criado_em)
+  const q = (rec || []).reduce((t, r) => t + (parseFloat(r.quantidade) || 0), 0)
+  const v = (rec || []).reduce((t, r) => t + (parseFloat(r.custo_total) || 0), 0)
+  const upd = {}
+  const delta = compra.entrou_no_saldo === false ? 0 : (parseFloat(qtdNova) || 0) - (parseFloat(compra.quantidade) || 0)
+  if (delta) upd.estoque_sistema = (parseFloat(c.estoque_sistema) || 0) + delta
+  if (q > 0 && v > 0) upd.custo_unitario = v / q
+  if (Object.keys(upd).length) await supabase.from('conferencia_mp').update(upd).eq('id', c.id)
+}
+
 // NF com data igual ou anterior à última contagem: só quem recebeu sabe se a mercadoria
 // já estava lá. Devolve o conjunto de MPs que NÃO somam ao saldo, ou null para voltar.
 const perguntarSeJaContada = (itens, dataCompra) =>
@@ -277,6 +302,7 @@ async function excluirCompraMP(compra) {
   if (!apagadas?.length) return
   await ajustarEstoqueCompra(compra.materia_prima_id, -parcela)
   await recalcularCustoMP(compra.materia_prima_id)
+  await corrigirContagemPosterior(compra, 0)
 }
 
 function gerarPDFSituacao(lista, filtrada, totalValor) {
@@ -1531,6 +1557,9 @@ function ModalEditarCompra({ compra, onClose, onSaved }) {
       // 3) Preço médio das duas MPs afetadas
       await recalcularCustoMP(mpAntigo)
       if (trocouProduto) await recalcularCustoMP(mpNovo)
+
+      // 4) Contagem feita depois da compra: corrige a foto do saldo e do custo que ela guardou
+      await corrigirContagemPosterior(compra, trocouProduto ? 0 : qtdNova)
 
       setSaving(false)
       onSaved()
