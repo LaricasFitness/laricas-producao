@@ -4,6 +4,7 @@ import Pedidos from './Pedidos'
 import Compras from './Compras'
 import LogGeral from './LogGeral'
 import { supabase } from '../supabase'
+import { mesFechado, avisoContagemFechada } from '../lib/cmv'
 import { calcularEstoqueCronologico } from '../lib/data'
 import { semOcultos } from '../lib/sazonal'
 import { useBloqueioConferencia, podeLancarConferencia, AvisoProducaoPendente } from '../lib/diasProducao'
@@ -134,6 +135,7 @@ export function ConferenciaEstoque({ onSalvo }) {
 
   async function salvarEdicao() {
     if (!editando || editQtd === '') return
+    if (await mesFechado(editando.data_conferencia)) { alert(avisoContagemFechada(editando.data_conferencia)); return }
     const novaQtd = parseInt(editQtd)
 
     // Atualiza conferencia_estoque
@@ -155,6 +157,7 @@ export function ConferenciaEstoque({ onSalvo }) {
   }
 
   async function excluirConferencia(c) {
+    if (await mesFechado(c.data_conferencia)) { alert(avisoContagemFechada(c.data_conferencia)); return }
     if (!window.confirm(`Excluir conferência de ${new Date(c.data_conferencia+'T12:00:00').toLocaleDateString('pt-BR')} — ${c.embalagens?.nome}?\n\nO inventário ajustado será removido e o estoque voltará ao valor anterior.`)) return
 
     await supabase.from('inventarios')

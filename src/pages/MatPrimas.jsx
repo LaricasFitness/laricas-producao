@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 import { Plus, RefreshCw, Save, Pencil, Upload, FileText } from 'lucide-react'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { mesFechado, avisoMesFechado } from '../lib/cmv'
+import { mesFechado, avisoMesFechado, avisoContagemFechada } from '../lib/cmv'
 import { perguntar } from '../lib/perguntar'
 import { ultimaContagem, perguntarSeJaContada as perguntarContada, BarraContagem, Estrela, marcarContagemSemanal, modoContagemInicial } from '../lib/contagem'
 import { lerBuscaNF, nfCombina, descreverBuscaNF } from '../lib/nf'
@@ -602,6 +602,7 @@ function ModalNotaFiscal({ modo = 'xml', onClose, onSaved }) {
       quantidade: converterParaBase(v.entrada, baseDe(v.mp_id)), custo_total: custos[parseInt(idx)],
     })))) return
     const dataCompra = nf.data_emissao || new Date().toISOString().slice(0,10)
+    if (await mesFechado(dataCompra)) { setErro(avisoMesFechado(dataCompra)); return }
     const foraDoSaldo = await perguntarSeJaContada(
       validos.map(([, v]) => ({ mp_id: v.mp_id, nome: mps.find(m => m.id === v.mp_id)?.nome })), dataCompra)
     if (!foraDoSaldo) return
@@ -939,6 +940,7 @@ export function ModalCompra({ mp, onClose, onSaved }) {
 
   async function salvar() {
     if (!valido) return
+    if (await mesFechado(form.data_compra)) { alert(avisoMesFechado(form.data_compra)); return }
     if (!await confirmarSemDuplicata([{ mp_id: mp.id, numero_nf: form.numero_nf, quantidade: qtdBase }])) return
     if (!await confirmarValoresNormais([{ mp_id: mp.id, nome: mp.nome, unidade: mp.unidade, quantidade: qtdBase, custo_total: custoTotal }])) return
     const foraDoSaldo = await perguntarSeJaContada([{ mp_id: mp.id, nome: mp.nome }], form.data_compra)
@@ -1338,6 +1340,7 @@ function ModalCompraAvulsa({ mps, onClose, onSaved }) {
       mp_id: it.mp_id, nome: mps.find(m => m.id === it.mp_id)?.nome, unidade: baseDe(it),
       quantidade: converterParaBase(it.entrada, baseDe(it)), custo_total: parseFloat(it.custo_total),
     })))) return
+    if (await mesFechado(form.data_compra)) { alert(avisoMesFechado(form.data_compra)); return }
     const foraDoSaldo = await perguntarSeJaContada(
       validos.map(it => ({ mp_id: it.mp_id, nome: mps.find(m => m.id === it.mp_id)?.nome })), form.data_compra)
     if (!foraDoSaldo) return
@@ -2989,6 +2992,7 @@ export function ConferenciaMP() {
   }
 
   async function excluir(c) {
+    if (await mesFechado(c.data_conferencia)) { alert(avisoContagemFechada(c.data_conferencia)); return }
     if (!window.confirm(`Excluir conferência de ${c.materias_primas?.nome}?\n\nO estoque voltará para ${fmt(c.estoque_sistema,1)} ${c.materias_primas?.unidade}.`)) return
     await supabase.from('materias_primas')
       .update({ estoque_atual: c.estoque_sistema, atualizado_em: new Date().toISOString() })
@@ -2999,6 +3003,7 @@ export function ConferenciaMP() {
 
   async function salvarEdicao() {
     if (!editando || editQtd === '') return
+    if (await mesFechado(editando.data_conferencia)) { alert(avisoContagemFechada(editando.data_conferencia)); return }
     const nova = parseFloat(editQtd)
     await supabase.from('conferencia_mp').update({ estoque_contado: nova }).eq('id', editando.id)
     await supabase.from('materias_primas')

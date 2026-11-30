@@ -3,6 +3,7 @@ import { supabase } from '../supabase'
 import { RefreshCw, Save } from 'lucide-react'
 import { recalcularCustoMP, ajustarEstoqueCompra } from './MatPrimas'
 import { perguntarSeJaContada } from '../lib/contagem'
+import { mesFechado, avisoMesFechado } from '../lib/cmv'
 import { saldos, custoLote, lotesValidos, gravarComponentes } from '../lib/revenda'
 
 // Estoque › Conferência › Revenda: display e filme guardados na MM, custo de cada wafer, lotes recebidos
@@ -92,6 +93,7 @@ export function ModalLote({ item, cfg, compraIds, onClose, onSalvo }) {
   async function salvar() {
     setErro('')
     if (!(n > 0) || !(+f.wafer > 0)) { setErro('Informe as unidades e o valor da NF da MM.'); return }
+    if (await mesFechado(f.data)) { setErro(avisoMesFechado(f.data)); return }
     const fora = await perguntarSeJaContada('mp', [{ id: item.id, nome: item.nome }], f.data)
     if (!fora) return
     setSalvando(true)

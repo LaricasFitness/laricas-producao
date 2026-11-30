@@ -90,6 +90,14 @@ export function avisoMesFechado(data) {
     'Para alterar ou excluir, reabra o mês em Custos › CMV do Mês.'
 }
 
+export function avisoContagemFechada(data) {
+  const m = data.slice(0, 7)
+  return `Esta contagem é de ${m.slice(5, 7)}/${m.slice(0, 4)}, mês já fechado no CMV (ela é o estoque final dele).
+
+` +
+    'Para alterar ou excluir, reabra o mês em Custos › CMV do Mês.'
+}
+
 // Reabre o mês e os seguintes (o estoque final de um é o inicial do outro)
 export async function reabrirMes(mes) {
   const { error } = await supabase.from('fechamento_cmv').delete().gte('mes', mes)

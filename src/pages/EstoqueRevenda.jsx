@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
 import { RefreshCw, Save, ShoppingCart } from 'lucide-react'
 import { recalcularCustoMP } from './MatPrimas'
-import { mesFechado, avisoMesFechado } from '../lib/cmv'
+import { mesFechado, avisoMesFechado, avisoContagemFechada } from '../lib/cmv'
 import { carregarComponentes, gravarComponentes } from '../lib/revenda'
 import { MaterialNaMM, ModalLote } from './RevendaMM'
 import { CATEGORIA_REVENDA, CHAVE_REVENDA_SKUS, carregarRevenda } from '../lib/dreLaricas'
@@ -121,6 +121,7 @@ export default function EstoqueRevenda() {
   }
 
   async function excluir(it, c) {
+    if (await mesFechado(c.data_conferencia)) { alert(avisoContagemFechada(c.data_conferencia)); return }
     if (!confirm(`Excluir a contagem de ${dataBR(c.data_conferencia)} de ${it.nome}?\nO estoque volta para ${fmt(c.estoque_sistema)} un.`)) return
     await supabase.from('materias_primas').update({ estoque_atual: c.estoque_sistema, atualizado_em: new Date().toISOString() }).eq('id', it.id)
     await supabase.from('conferencia_mp').delete().eq('id', c.id)
