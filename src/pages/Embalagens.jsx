@@ -38,7 +38,12 @@ export function ConferenciaEstoque({ onSalvo }) {
       .eq('ativo', true).order('tipo').order('categoria').order('nome'))
 
     if (!data) { setLoading(false); return }
+    // Rótulo que usa o adesivo de outro produto (ex.: Pão de Mel 60g usa o adesivo MINI do mesmo sabor,
+    // vínculo em produto_embalagem) não existe fisicamente: conta-se só o adesivo de verdade.
+    const { data: links } = await supabase.from('produto_embalagem').select('sku_produto, embalagens(tipo)')
+    const usaOutroRotulo = new Set((links || []).filter(l => l.embalagens?.tipo === 'rotulo').map(l => l.sku_produto))
     const lista = semOcultos(data)   // sazonal fora de temporada não entra na contagem
+      .filter(e => !(e.tipo === 'rotulo' && usaOutroRotulo.has(e.codigo)))
 
     const estoques = await Promise.all(lista.map(e => calcularEstoqueCronologico(e.id)))
     setEmbs(lista.map((e, i) => ({ ...e, estoque_sistema: estoques[i] })))
