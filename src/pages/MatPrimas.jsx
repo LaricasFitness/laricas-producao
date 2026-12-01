@@ -5,7 +5,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { mesFechado, avisoMesFechado, avisoContagemFechada } from '../lib/cmv'
 import { perguntar } from '../lib/perguntar'
-import { ultimaContagem, perguntarSeJaContada as perguntarContada, BarraContagem, Estrela, marcarContagemSemanal, modoContagemInicial } from '../lib/contagem'
+import { ultimaContagem, perguntarSeJaContada as perguntarContada, BarraContagem, Estrela, marcarContagemSemanal, modoContagemInicial, faltamNoFechamento, avisoFaltamNoFechamento } from '../lib/contagem'
 import { lerBuscaNF, nfCombina, descreverBuscaNF } from '../lib/nf'
 import { BotaoCadeado, conferido, descreverConferencia, erroCadeado } from '../lib/cadeado'
 import { arquivoParaEnvio } from '../lib/arquivoEnvio'
@@ -2960,6 +2960,8 @@ export function ConferenciaMP() {
   async function confirmar() {
     const lancados = mps.filter(m => contagens[m.id] !== undefined && contagens[m.id] !== '')
     if (!lancados.length) { alert('Nenhuma contagem lançada.'); return }
+    const faltam = await faltamNoFechamento('conferencia_mp', 'materia_prima_id', mps, new Set(lancados.map(m => m.id)))
+    if (faltam.length) { alert(avisoFaltamNoFechamento(faltam)); return }
     if (!(await podeLancarConferencia())) { bloqueio.recarregar(); return }
     setSaving(true)
     const hoje = new Date().toISOString().slice(0,10)

@@ -12,6 +12,27 @@ import { perguntar } from './perguntar'
 // no último dia do mês, todos — é o estoque final do CMV (contagem até 3 dias antes ainda vale).
 export const pertoDoFimDoMes = (hoje = new Date()) =>
   hoje.getDate() >= new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate() - 2
+// Fechamento do mês: nos últimos 3 dias do mês a conferência só é lançada com TODOS os itens contados
+// (o estoque final do CMV não pode ficar com item de fora). Vale o que for digitado agora ou o que já foi
+// contado nesta janela (ex.: contagem feita em duas partes). Devolve os itens que faltam ([] fora da janela).
+// tabela/campo: 'conferencia_mp'/'materia_prima_id' ou 'conferencia_estoque'/'embalagem_id'.
+export async function faltamNoFechamento(tabela, campo, itens, preenchidos, hoje = new Date()) {
+  if (!pertoDoFimDoMes(hoje)) return []
+  const ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate()
+  const desde = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(ult - 2).padStart(2, '0')}`
+  const { data } = await supabase.from(tabela).select(campo).gte('data_conferencia', desde)
+  const ja = new Set((data || []).map(r => r[campo]))
+  return itens.filter(i => !preenchidos.has(i.id) && !ja.has(i.id))
+}
+
+export function avisoFaltamNoFechamento(faltam) {
+  const nomes = faltam.slice(0, 20).map(i => '• ' + i.nome).join('\n')
+  const mais = faltam.length > 20 ? `\n… e mais ${faltam.length - 20}` : ''
+  return 'Fechamento do mês: a conferência só pode ser lançada com todos os itens contados.\n\n' +
+    `Faltam ${faltam.length} ${faltam.length === 1 ? 'item' : 'itens'}:\n${nomes}${mais}\n\n` +
+    'Item que não existe mais no estoque: conte 0.'
+}
+
 export const modoContagemInicial = temPrincipais => (!temPrincipais || pertoDoFimDoMes()) ? 'mes' : 'semana'
 
 export async function marcarContagemSemanal(tabela, id, valor) {

@@ -8,7 +8,7 @@ import { mesFechado, avisoContagemFechada } from '../lib/cmv'
 import { calcularEstoqueCronologico } from '../lib/data'
 import { semOcultos } from '../lib/sazonal'
 import { useBloqueioConferencia, podeLancarConferencia, AvisoProducaoPendente } from '../lib/diasProducao'
-import { BarraContagem, Estrela, marcarContagemSemanal, modoContagemInicial } from '../lib/contagem'
+import { BarraContagem, Estrela, marcarContagemSemanal, modoContagemInicial, faltamNoFechamento, avisoFaltamNoFechamento } from '../lib/contagem'
 import { RefreshCw, Save, CheckCircle, Pencil } from 'lucide-react'
 
 function fmt(n, d=0) { return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}) }
@@ -93,6 +93,8 @@ export function ConferenciaEstoque({ onSalvo }) {
   async function confirmarConferencia() {
     const itensComDivergencia = embs.filter(e => contagens[e.id] !== undefined && contagens[e.id] !== '')
     if (!itensComDivergencia.length) { alert('Nenhuma contagem lançada.'); return }
+    const faltam = await faltamNoFechamento('conferencia_estoque', 'embalagem_id', embs, new Set(itensComDivergencia.map(e => e.id)))
+    if (faltam.length) { alert(avisoFaltamNoFechamento(faltam)); return }
     if (!(await podeLancarConferencia())) { bloqueio.recarregar(); return }
     setSaving(true)
 
