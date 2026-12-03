@@ -125,6 +125,10 @@ arquivado; no Bling passa de "Em aberto" para "Atendido". Cada baixa fica em `ex
   dos pedidos do dia na planilha do Bling (`src/lib/picking.js` → `acao:'picking'` busca cada pedido
   completo no Bling) e guardado em `expedicao_pickings` (`expedicao_pickings.sql`), um por dia de produção.
   O líder de expedição baixa o PDF em Expedição › Pickings (fica registrado quem baixou).
+  Pedido que sai no mesmo dia em que foi feito (produto em estoque): Expedição › Picking › "Incluir pedidos de
+  hoje" lista os Em aberto do Bling feitos hoje ou ontem que não estão em nenhum picking; os marcados entram no
+  picking de hoje (`incluidoEm`/`incluidoPor`), saem num PDF só deles e seguem Notas, Etiquetas e Baixa. Gerar o
+  picking do dia de novo pelo Planejamento mantém os incluídos.
   PDF (`src/lib/pickingPDF.js`): A4 deitada com 2 pedidos lado a lado (linha de corte no meio), cada um
   com loja, cidade/UF, envio, itens, observação interna em destaque (preto e branco), "Obs. do cliente"
   = nota do pedido na Shopify (a observação do Bling não entra) e um QR Code com o nº do pedido no
