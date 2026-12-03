@@ -3,6 +3,7 @@ import { supabase } from '../supabase'
 import { Upload, FileText, RefreshCw, Trash2 } from 'lucide-react'
 import { registrarAcao } from '../lib/log'
 import { gerarPickingDoDia } from '../lib/picking'
+import { importarPedidosDoBling } from '../lib/planejamentoBling'
 import { ocultoSazonal, skusOcultos } from '../lib/sazonal'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -967,6 +968,7 @@ export default function Planejamento({ onIrLogistica }) {
   const [pedidosPorDia, setPedidosPorDia] = useState({})
   const [numerosPorDia, setNumerosPorDia] = useState({})   // { data: ['20842', ...] } nº dos pedidos na planilha (picking)
   const [statusPicking, setStatusPicking] = useState(null) // { tipo, texto } geração do picking ao fechar o planejamento
+  const [statusBling, setStatusBling] = useState(null)     // { tipo, texto } importação direto do Bling
   const [diasDelivery, setDiasDelivery] = useState({})
   const [diasOrdenados, setDiasOrdenados] = useState([])
   const [datasAtivas, setDatasAtivas] = useState([])
@@ -1008,10 +1010,27 @@ export default function Planejamento({ onIrLogistica }) {
   }, [])
 
   function handleFile(file) {
-    setImportando(true)
+    setImportando(true); setStatusBling(null)
     const reader = new FileReader()
-    reader.onload = e => {
-      const texto = e.target.result
+    reader.onload = e => { processarTexto(e.target.result); setImportando(false) }
+    reader.readAsText(file, 'UTF-8')
+  }
+
+  // Direto do Bling: monta o mesmo texto do CSV de pedidos (src/lib/planejamentoBling.js) e segue igual à planilha
+  async function importarDoBling() {
+    setImportando(true)
+    try {
+      const r = await importarPedidosDoBling(texto => setStatusBling({ tipo: 'info', texto }))
+      processarTexto(r.texto)
+      setStatusBling({ tipo: r.erros ? 'warning' : 'ok', texto: `${r.pedidos} pedidos em aberto importados do Bling.` +
+        (r.erros ? ` ${r.erros} não abriram no Bling (limite de consultas): importe de novo.` : '') })
+    } catch (e) {
+      setStatusBling({ tipo: 'danger', texto: `Não consegui importar do Bling: ${e.message}${e.reconectar ? ' (conecte o Bling em Logística › Expedição)' : ''}` })
+    } finally { setImportando(false) }
+  }
+
+  function processarTexto(texto) {
+    {
       setCsvRaw(texto)
       const parsed = parsearCSV(texto)
       const novosBling = {}
@@ -1101,9 +1120,7 @@ export default function Planejamento({ onIrLogistica }) {
         }
       }
       setSugestoes(novaSugestoes)
-      setImportando(false)
     }
-    reader.readAsText(file, 'UTF-8')
   }
 
   function toggleData(d) {
@@ -1284,13 +1301,21 @@ export default function Planejamento({ onIrLogistica }) {
       <div className="card card-pad">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           <div>
-            <label className="form-label" style={{ marginBottom: 5, display: 'block' }}>CSV do Bling</label>
-            <button className="btn btn-primary" onClick={() => fileRef.current?.click()} disabled={importando}>
-              {importando ? <><RefreshCw size={14} className="spin" /> Importando...</> : <><Upload size={14} /> Importar CSV</>}
-            </button>
+            <label className="form-label" style={{ marginBottom: 5, display: 'block' }}>Pedidos em aberto</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button className="btn btn-primary" onClick={importarDoBling} disabled={importando}>
+                {importando ? <><RefreshCw size={14} className="spin" /> Importando...</> : <><RefreshCw size={14} /> Importar do Bling</>}
+              </button>
+              <button className="btn btn-ghost" onClick={() => fileRef.current?.click()} disabled={importando} title="Reserva: planilha exportada do Bling">
+                <Upload size={14} /> CSV
+              </button>
+            </div>
             <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }}
               onChange={e => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = '' }} />
           </div>
+          {statusBling && (
+            <div className={`alert-banner ${statusBling.tipo}`} style={{ flexBasis: '100%', order: 99, fontSize: 12 }}>{statusBling.texto}</div>
+          )}
 
           {temDados && (
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>

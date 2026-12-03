@@ -125,6 +125,10 @@ arquivado; no Bling passa de "Em aberto" para "Atendido". Cada baixa fica em `ex
   dos pedidos do dia na planilha do Bling (`src/lib/picking.js` → `acao:'picking'` busca cada pedido
   completo no Bling) e guardado em `expedicao_pickings` (`expedicao_pickings.sql`), um por dia de produção.
   O líder de expedição baixa o PDF em Expedição › Pickings (fica registrado quem baixou).
+  Planejamento › "Importar do Bling" (`src/lib/planejamentoBling.js`) substitui a planilha: busca os pedidos Em aberto
+  de todas as lojas (`acao=pedidos`), abre cada um (`acao:'detalhes'`), pega o celular dos Lalamove (`acao:'telefones'`)
+  e monta um texto com as mesmas colunas do CSV de pedidos do Bling, lido igual pelo Planejamento e pela Logística.
+  Fica de fora pedido sem Data Prevista ou com ela há mais de 7 dias. O botão "CSV" continua como reserva.
   Pedido que sai no mesmo dia em que foi feito (produto em estoque): Expedição › Picking › "Incluir pedidos de
   hoje" lista os Em aberto do Bling feitos hoje ou ontem que não estão em nenhum picking; os marcados entram no
   picking de hoje (`incluidoEm`/`incluidoPor`), saem num PDF só deles e seguem Notas, Etiquetas e Baixa. Gerar o
