@@ -100,6 +100,12 @@ export function siglaUnidade(texto, anteriores = []) {
   return Object.keys(NOMES_UNIDADE).find(k => NOMES_UNIDADE[k].test(t)) || ''
 }
 export const rotuloCanal = r => [r.canal, r.unidade].filter(Boolean).join(' ')
+// Nº de pedidos no detalhe da primeira linha de vendas ("... (54 pedidos)"): é de onde o "Preencher" da aba
+// Receitas tira os pedidos de cada canal (como o "Vendas (N)" do iFood e do Mercado Pago)
+export const comPedidos = (detalhes, n) => {
+  const i = detalhes.findIndex(d => d.grupo === 'vendas')
+  return !n || i < 0 ? detalhes : detalhes.map((d, j) => j === i ? { ...d, descricao: `${d.descricao} (${n} pedidos)` } : d)
+}
 // Comissão e taxas que vão para a DRE: taxas + serviços − ajustes a favor da loja
 export const custoCanal = r => (Number(r.taxas) || 0) + (Number(r.servicos) || 0) - (Number(r.ajustes) || 0)
 // Anúncios pagos na plataforma (no portal vêm dentro de Serviços) vão para Marketing

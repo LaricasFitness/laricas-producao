@@ -9,6 +9,12 @@ UPDATE dre_canal_competencia
        atualizado_em = now()
  WHERE mes = '2026-11' AND canal = 'Mercado Livre' AND unidade = '' AND vendas = 3211.70;
 
--- Conferência: 3.157,76 / 1.013,68 / 2.144,08, sem "Frete cobrado"
-SELECT vendas, taxas, total_faturamento, detalhes FROM dre_canal_competencia
- WHERE mes = '2026-11' AND canal = 'Mercado Livre';
+-- Aba Receitas da DRE: o "Preencher" levou o valor de antes da correção (e não refaz linha que já tem valor)
+UPDATE dre_receitas SET bruto = 3157.76, em = now()
+ WHERE mes = '2026-11' AND canal = 'Mercado Livre' AND bruto = 3211.70;
+
+-- Conferência: 3.157,76 / 1.013,68 / 2.144,08, sem "Frete cobrado"; Receitas: 3.157,76 / 1.013,68 / 44
+SELECT 'plataformas' AS onde, vendas AS bruto, taxas AS comissao, total_faturamento::text AS outro FROM dre_canal_competencia
+ WHERE mes = '2026-11' AND canal = 'Mercado Livre'
+UNION ALL
+SELECT 'dre_receitas', bruto, comissao, pedidos::text FROM dre_receitas WHERE mes = '2026-11' AND canal = 'Mercado Livre';

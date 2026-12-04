@@ -1,4 +1,5 @@
 import { lerXlsx } from './lerXlsx'
+import { comPedidos } from './dre'
 
 // Planilha "Billing report" do portal da Keeta (Financials › Download › Billing report) → faturamento
 // por mês da transação. A Keeta só existe na Bela Vista. A planilha sai em português ou inglês,
@@ -89,8 +90,8 @@ export async function lerPlanilhaKeeta(dados) {
     canal: 'Keeta', mes: g.mes, unidade_print: g.loja, unidade: '',
     vendas: r2(g.vendas), promocoes: r2(-g.promocoes), taxas: r2(-g.taxas), servicos: 0,
     marketing: r2(-g.marketing), ajustes: r2(g.ajustes), total_faturamento: r2(g.total),
-    detalhes: Object.entries(g.colunas).filter(([, v]) => Math.abs(v) >= 0.005)
-      .map(([descricao, valor]) => ({ grupo: Object.keys(GRUPOS).find(k => GRUPOS[k].some(n => n[0] === descricao)), descricao, valor: r2(valor) })),
+    detalhes: comPedidos(Object.entries(g.colunas).filter(([, v]) => Math.abs(v) >= 0.005)
+      .map(([descricao, valor]) => ({ grupo: Object.keys(GRUPOS).find(k => GRUPOS[k].some(n => n[0] === descricao)), descricao, valor: r2(valor) })), g.pedidos),
     pedidos: g.pedidos, avisos: [...avisos],
   }))
 }

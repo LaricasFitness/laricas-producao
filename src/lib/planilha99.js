@@ -1,5 +1,5 @@
 import { lerXlsx } from './lerXlsx'
-import { siglaUnidade } from './dre'
+import { siglaUnidade, comPedidos } from './dre'
 
 // Planilha "Detalhes da fatura" do portal da 99 Food → faturamento por loja e mês da cobrança.
 // Mês da cobrança (não do pedido): o total do mês fica igual à fatura da 99, e a planilha de um
@@ -81,8 +81,8 @@ export async function lerPlanilha99(dados, anteriores = []) {
     canal: '99 Food', mes: g.mes, unidade_print: g.loja, unidade: siglaUnidade(g.loja, anteriores),
     vendas: r2(g.vendas), promocoes: r2(-g.promocoes), taxas: r2(-g.taxas), servicos: 0,
     marketing: r2(-g.marketing), ajustes: r2(g.ajustes), total_faturamento: r2(g.ganhos),
-    detalhes: Object.entries(g.colunas).filter(([, v]) => Math.abs(v) >= 0.005)
-      .map(([descricao, valor]) => ({ grupo: Object.keys(GRUPOS).find(k => GRUPOS[k].includes(descricao)), descricao, valor: r2(valor) })),
+    detalhes: comPedidos(Object.entries(g.colunas).filter(([, v]) => Math.abs(v) >= 0.005)
+      .map(([descricao, valor]) => ({ grupo: Object.keys(GRUPOS).find(k => GRUPOS[k].includes(descricao)), descricao, valor: r2(valor) })), g.pedidos),
     pedidos: g.pedidos, avisos: [...avisos],
   }))
 }
