@@ -9,6 +9,7 @@ import { arquivoParaEnvio } from '../lib/arquivoEnvio'
 import { lerPlanilha99 } from '../lib/planilha99'
 import { lerPlanilhaKeeta } from '../lib/planilhaKeeta'
 import { lerRelatorioMercadoPago, lerVendasMercadoPagoXlsx } from '../lib/relatorioMercadoPago'
+import { lerDetalhesBling, canaisDoBling } from '../lib/canaisBling'
 import FinanceiroDRE from './FinanceiroDRE'
 import { margemPorCanal, POOLS_ENVIO } from '../lib/margemCanal'
 
@@ -773,6 +774,25 @@ function FaturamentoPlataformas({ onMudou }) {
     setBuscandoSite(false)
   }
 
+  // Clube de Assinatura e Mercado Livre: pedidos do mês no Bling, com o detalhe de cada um → fila de revisão
+  const [buscandoBling, setBuscandoBling] = useState('')
+  async function buscarClubeML() {
+    setBuscandoBling('Lendo os pedidos do mês no Bling…'); setMsg(null)
+    try {
+      const { lojas = [] } = await chamarFinanceiro({ acao: 'pedidos', mes })
+      const ids = lojas.flatMap(l => l.ids || [])
+      if (!ids.length) throw new Error(`nenhum pedido do Clube ou do Mercado Livre em ${rotuloMes(mes)}.`)
+      const det = await lerDetalhesBling(chamarFinanceiro, ids, (lidos, total) => setBuscandoBling(`Lendo os pedidos: ${lidos}/${total}`))
+      const canais = canaisDoBling(mes, lojas, det)
+      setFila(q => [...q, ...canais.map(e => naFila({
+        ...paraForm(e), origem: 'planilha', arquivo: 'Bling',
+        aviso: `${e.pedidos} pedido(s) de ${rotuloMes(e.mes)} no Bling (${e.unidade_print.replace('Bling · ', '')}), pela data do pedido.`
+          + (e.canal === 'Mercado Livre' ? ' Comissão e frete do ML vêm de cada pedido; o Mercado Pago não conta essas vendas.' : ' A taxa da Rits Pay não vem no pedido.'),
+      }))])
+    } catch (e) { setMsg({ tipo: 'danger', txt: `Clube e Mercado Livre: ${e.message || e}` }) }
+    setBuscandoBling('')
+  }
+
   // Mercado Pago (relatório .csv ou planilha de Vendas .xlsx): Ativação e Balcão por mês da compra → fila;
   // taxas do Pix do site e links → DRE. (A API do Mercado Pago foi testada em dez/26 e deixava vendas de fora.)
   async function filaMercadoPago({ meses, fora, taxasFora }, origemNome) {
@@ -891,6 +911,7 @@ function FaturamentoPlataformas({ onMudou }) {
             <b>99 Food:</b> planilha "Detalhes da fatura" (.xlsx) de cada loja; pode ser de vários meses, o sistema separa pelo mês da cobrança.{' '}
             <b>Keeta:</b> Financials › Download › Billing report (.xlsx) do mês.{' '}
             <b>Site:</b> busca os pedidos do mês direto na Shopify (brindes da régua ficam fora da receita e dos descontos).{' '}
+            <b>Clube e Mercado Livre:</b> busca os pedidos do mês dessas lojas no Bling (comissão e frete do ML vêm de cada pedido).{' '}
             <b>Mercado Pago:</b> tela Vendas › Baixar (.xlsx) do mês inteiro, ou Relatórios › Vendas (.csv): caixas Ativação e Loja/DECK 03 (Balcão, desde jul/26).
             Mercado Livre e links de pagamento ficam de fora (já vêm da planilha do ML e do Bling); do Pix do site e dos links entram só as tarifas.
             Você confere cada loja × mês antes de salvar.
@@ -899,6 +920,9 @@ function FaturamentoPlataformas({ onMudou }) {
         <input type="month" className="form-input" value={mes} onChange={e => setMes(e.target.value)} style={{ width: 160, fontSize: 13 }} />
         <button className="btn btn-primary btn-sm" disabled={semTab || lendo > 0} onClick={() => ref.current?.click()}>
           {lendo > 0 ? <RefreshCw size={13} className="spin" /> : <Camera size={13} />} {lendo > 0 ? `Lendo ${lendo} arquivo(s)…` : 'Ler print ou planilha'}
+        </button>
+        <button className="btn btn-primary btn-sm" disabled={semTab || fechado || !!buscandoBling} onClick={buscarClubeML} title="Pedidos do mês das lojas Clube de Assinatura e Mercado Livre no Bling (frete, desconto e comissão do ML de cada pedido)">
+          <RefreshCw size={13} className={buscandoBling ? 'spin' : ''} /> {buscandoBling || 'Clube e Mercado Livre: buscar no Bling'}
         </button>
         <button className="btn btn-primary btn-sm" disabled={semTab || fechado || buscandoSite} onClick={buscarShopify} title="Pedidos do mês na Shopify, sem os brindes da régua">
           {buscandoSite ? <RefreshCw size={13} className="spin" /> : <RefreshCw size={13} />} {buscandoSite ? 'Buscando na Shopify…' : 'Site: buscar na Shopify'}

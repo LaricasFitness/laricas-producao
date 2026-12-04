@@ -283,6 +283,8 @@ async function pedidosDoMes(tk, mes) {
       if (!id) continue                              // loja "nenhuma": fora da contagem
       const l = porLoja[id] ||= { lojaId: id, nome: nomes[id] || String(id), pedidos: 0, total: 0, totalProdutos: 0 }
       l.pedidos++; l.total += Number(p.total) || 0; l.totalProdutos += Number(p.totalProdutos) || 0
+      // Clube e Mercado Livre: os números dos pedidos, para ler o detalhe (frete, desconto, comissão do ML) na ação 'itens'
+      if (LOJAS_DETALHE.test(l.nome)) (l.ids ||= []).push(p.id)
       // produto que saiu sem venda: lojas de marketing e pedidos da Shopify pagos com voucher
       const tipo = LOJAS_MKT.find(([re]) => re.test(l.nome))?.[1]
         || ((/shopify/i.test(l.nome) || /^\d{10,}$/.test(p.numeroLoja || '')) && (Number(p.totalProdutos) || 0) > 0
@@ -323,6 +325,8 @@ const LOJAS_MKT = [[/bonifica/i, 'bonificacao'], [/premia/i, 'premiacao'], [/deg
 // Shopify: pedido em que o cliente pagou no máximo metade dos produtos (voucher de influenciador/presente).
 // A parte paga pelo voucher sai do CMV; cupom comum (10%, 20%) continua desconto de venda.
 const VOUCHER_MIN = 0.5
+// Lojas cuja receita da DRE sai do detalhe de cada pedido (src/lib/canaisBling.js)
+const LOJAS_DETALHE = /clube|mercado ?livre/i
 
 // Itens (código e quantidade) de até 40 pedidos. Limite do Bling no meio: devolve o que leu e os que faltam.
 async function itensDosPedidos(tk, ids) {
@@ -331,7 +335,10 @@ async function itensDosPedidos(tk, ids) {
     try {
       const d = (await bling(tk, `/pedidos/vendas/${ids[i]}`))?.data
       pedidos.push({ id: ids[i], itens: (d?.itens || []).map(it => ({ codigo: it.codigo || '', descricao: it.descricao || '', quantidade: Number(it.quantidade) || 0 })),
-        totalProdutos: Number(d?.totalProdutos) || 0, total: Number(d?.total) || 0, frete: Number(d?.transporte?.frete) || 0 })
+        totalProdutos: Number(d?.totalProdutos) || 0, total: Number(d?.total) || 0, frete: Number(d?.transporte?.frete) || 0,
+        data: d?.data || '', outras: Number(d?.outrasDespesas) || 0,
+        // marketplace (Mercado Livre): comissão e frete que o ML cobra da loja
+        comissao: Number(d?.taxas?.taxaComissao) || 0, custoFrete: Number(d?.taxas?.custoFrete) || 0 })
     } catch (e) {
       if (e instanceof ErroLimite) return { pedidos, faltam: ids.slice(i) }
       throw e

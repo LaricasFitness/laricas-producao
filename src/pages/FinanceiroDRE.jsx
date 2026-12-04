@@ -11,6 +11,7 @@ import FinanceiroAno from './FinanceiroAno'
 import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes } from '../lib/fretes'
+import { lerDetalhesBling } from '../lib/canaisBling'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
 
@@ -561,7 +562,7 @@ function TelaReceitas({ d, fechado, onSalvo }) {
         if (loja && ['Revenda', 'Venda direta'].includes(row.canal)) { n++; return { ...row, bruto: loja.totalProdutos || loja.total, descontos: Math.max(0, Math.round(((loja.totalProdutos || 0) - (loja.total || 0)) * 100) / 100) || '' } }
         return row
       }))
-      if (r.ok) { setPedBling(bl.pedidos); setPorLoja(bl.lojas || []) }
+      if (r.ok) { setPedBling(bl.pedidos); setPorLoja((bl.lojas || []).map(({ ids, ...l }) => l)) }   // ids dos pedidos não vão para o banco
       setMsg({ tipo: r.ok ? 'ok' : 'warning', txt: `${n} canal(is) preenchido(s) com o que estava vazio.${r.ok ? ` Bling: ${bl.pedidos} pedidos atendidos/em aberto (sem a loja "nenhuma").` : ' Não consegui ler os pedidos do Bling: ' + (bl.erro || r.status)} Confira e salve.` })
     } catch (e) { setMsg({ tipo: 'danger', txt: erroMsg(e) }) }
     setOcupado(false)
@@ -762,16 +763,7 @@ function ProdutosMarketing({ d, fechado, onSalvo }) {
     setErro(''); setOcupado('Lendo os pedidos do mês no Bling…')
     try {
       const { marketing = [] } = await chamarFin({ acao: 'pedidos', mes: d.mes })
-      const itens = {}
-      let faltam = marketing.map(p => String(p.id))
-      for (let volta = 0; faltam.length && volta < 60; volta++) {
-        setOcupado(`Lendo os itens: ${marketing.length - faltam.length}/${marketing.length}`)
-        const r = await chamarFin({ acao: 'itens', ids: faltam.slice(0, 40) })
-        for (const p of r.pedidos) itens[p.id] = p
-        faltam = [...(r.faltam || []), ...faltam.slice(40)]
-        if (r.faltam?.length) await new Promise(ok => setTimeout(ok, 3000))
-      }
-      if (faltam.length) throw new Error(`O Bling não devolveu ${faltam.length} pedido(s). Tente de novo em instantes.`)
+      const itens = await lerDetalhesBling(chamarFin, marketing.map(p => p.id), (lidos, total) => setOcupado(`Lendo os itens: ${lidos}/${total}`))
       setOcupado('Calculando o custo pela ficha…')
       const novos = await custoMarketing(marketing.map(p => ({ ...p, ...(itens[String(p.id)] || { itens: [] }) })))
       const agora = new Date().toISOString()
@@ -971,7 +963,7 @@ function TelaPassos({ d, onSalvo, irPara }) {
       como: 'Lançamentos › botão "Ratear" na conta do Bling. Os rateios do mês aparecem no fim da aba Manuais.' },
     { grupo: '2. Receitas' },
     { id: 'rec_delivery', t: 'Deliverys e marketplace: bruto, promoções, comissão e pedidos', auto: !faltaDelivery.length, aba: 'receitas', det: faltaDelivery.length ? `sem valor: ${faltaDelivery.join(', ')}` : 'todos com valor',
-      como: 'Lance o faturamento das plataformas (Importar e classificar › Faturamento das plataformas: iFood, 99, Keeta e Anota.AI por print ou planilha; Ativação e Balcão pela planilha de Vendas do Mercado Pago, .xlsx) e use "Preencher" na aba Receitas. Keeta pelo bruto. Canal sem venda no mês: marque à mão.' },
+      como: 'Lance o faturamento das plataformas (Importar e classificar › Faturamento das plataformas: iFood, 99, Keeta e Anota.AI por print ou planilha; Ativação e Balcão pela planilha de Vendas do Mercado Pago, .xlsx; Clube e Mercado Livre pelo botão "buscar no Bling") e use "Preencher" na aba Receitas. Keeta pelo bruto. Canal sem venda no mês: marque à mão.' },
     { id: 'rec_site', t: 'Site, clube e balcão', auto: !faltaSite.length, aba: 'receitas', det: faltaSite.length ? `sem valor: ${faltaSite.join(', ')}` : 'todos com valor',
       como: 'Site: bruto com o cupom em descontos. Balcão: Mercado Pago + PIX direto. Ativação e licenciamento, se houver.' },
     { id: 'rec_b2b', t: 'Revenda e venda direta, e os pedidos do Bling', auto: !faltaB2b.length && totalPedidos(d) > 0, aba: 'receitas',
