@@ -775,7 +775,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         bling: blingOk, bling_guardado: !!data, bling_desde: data?.atualizado_em || null,
         shopify: !!(process.env.SHOPIFY_LOJA && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET),
-        mercadopago: !!process.env.MP_ACCESS_TOKEN, melhorenvio: !!process.env.MELHORENVIO_TOKEN,
+        melhorenvio: !!process.env.MELHORENVIO_TOKEN,
         lalamove: !!(process.env.LALAMOVE_API_KEY && process.env.LALAMOVE_API_SECRET),
       })
     }

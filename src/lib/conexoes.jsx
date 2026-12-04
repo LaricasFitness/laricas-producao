@@ -7,7 +7,6 @@ import { chamarExpedicao } from './expedicao'
 const CONEXOES = [
   { id: 'bling', nome: 'Bling', conectar: '/api/expedicao?acao=conectar' },
   { id: 'shopify', nome: 'Shopify', dica: 'SHOPIFY_LOJA, SHOPIFY_CLIENT_ID e SHOPIFY_CLIENT_SECRET na Vercel' },
-  { id: 'mercadopago', nome: 'Mercado Pago', dica: 'MP_ACCESS_TOKEN na Vercel (Mercado Pago › Suas integrações › Credenciais de produção)' },
   { id: 'melhorenvio', nome: 'Melhor Envio', dica: 'MELHORENVIO_TOKEN na Vercel (Melhor Envio › Integrações › Permissões de acesso)' },
   { id: 'lalamove', nome: 'Lalamove', dica: 'LALAMOVE_API_KEY e LALAMOVE_API_SECRET na Vercel (Partner Portal)' },
 ]

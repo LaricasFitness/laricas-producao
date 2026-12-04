@@ -971,7 +971,7 @@ function TelaPassos({ d, onSalvo, irPara }) {
       como: 'Lançamentos › botão "Ratear" na conta do Bling. Os rateios do mês aparecem no fim da aba Manuais.' },
     { grupo: '2. Receitas' },
     { id: 'rec_delivery', t: 'Deliverys e marketplace: bruto, promoções, comissão e pedidos', auto: !faltaDelivery.length, aba: 'receitas', det: faltaDelivery.length ? `sem valor: ${faltaDelivery.join(', ')}` : 'todos com valor',
-      como: 'Lance o faturamento das plataformas (Importar e classificar › Faturamento das plataformas: iFood, 99, Keeta e Anota.AI por print ou planilha; Ativação e Balcão pelo botão "buscar no Mercado Pago") e use "Preencher" na aba Receitas. Keeta pelo bruto. Canal sem venda no mês: marque à mão.' },
+      como: 'Lance o faturamento das plataformas (Importar e classificar › Faturamento das plataformas: iFood, 99, Keeta e Anota.AI por print ou planilha; Ativação e Balcão pela planilha de Vendas do Mercado Pago, .xlsx) e use "Preencher" na aba Receitas. Keeta pelo bruto. Canal sem venda no mês: marque à mão.' },
     { id: 'rec_site', t: 'Site, clube e balcão', auto: !faltaSite.length, aba: 'receitas', det: faltaSite.length ? `sem valor: ${faltaSite.join(', ')}` : 'todos com valor',
       como: 'Site: bruto com o cupom em descontos. Balcão: Mercado Pago + PIX direto. Ativação e licenciamento, se houver.' },
     { id: 'rec_b2b', t: 'Revenda e venda direta, e os pedidos do Bling', auto: !faltaB2b.length && totalPedidos(d) > 0, aba: 'receitas',

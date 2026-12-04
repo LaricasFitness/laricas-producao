@@ -8,7 +8,7 @@ import {
 import { arquivoParaEnvio } from '../lib/arquivoEnvio'
 import { lerPlanilha99 } from '../lib/planilha99'
 import { lerPlanilhaKeeta } from '../lib/planilhaKeeta'
-import { lerRelatorioMercadoPago, agruparVendasMP } from '../lib/relatorioMercadoPago'
+import { lerRelatorioMercadoPago, lerVendasMercadoPagoXlsx } from '../lib/relatorioMercadoPago'
 import FinanceiroDRE from './FinanceiroDRE'
 import { margemPorCanal, POOLS_ENVIO } from '../lib/margemCanal'
 
@@ -773,7 +773,8 @@ function FaturamentoPlataformas({ onMudou }) {
     setBuscandoSite(false)
   }
 
-  // Mercado Pago (relatório .csv ou API): Ativação e Balcão por mês da compra → fila; taxas do Pix do site e links → DRE
+  // Mercado Pago (relatório .csv ou planilha de Vendas .xlsx): Ativação e Balcão por mês da compra → fila;
+  // taxas do Pix do site e links → DRE. (A API do Mercado Pago foi testada em dez/26 e deixava vendas de fora.)
   async function filaMercadoPago({ meses, fora, taxasFora }, origemNome) {
     if (!meses.length) throw new Error('Nenhuma venda das lojas Ativação ou Loja.')
     const txtFora = Object.entries(fora).map(([k, v]) => `${k}: R$ ${fmt(v)}`).join('; ')
@@ -784,15 +785,6 @@ function FaturamentoPlataformas({ onMudou }) {
         + (txtFora ? ` Fora da DRE (já vêm de outras fontes): ${txtFora}.` : '')
         + (taxasTxt[e.mes] ? ` ${taxasTxt[e.mes]}` : ''),
     }))])
-  }
-  const [buscandoMP, setBuscandoMP] = useState(false)
-  async function buscarMercadoPago() {
-    setBuscandoMP(true); setMsg(null)
-    try {
-      const j = await chamarFinanceiro({ acao: 'mercadopago', mes })
-      await filaMercadoPago(agruparVendasMP(j.cab, j.linhas), 'Mercado Pago (API)')
-    } catch (e) { setMsg({ tipo: 'danger', txt: `Mercado Pago: ${e.message || e}` }) }
-    setBuscandoMP(false)
   }
 
   async function carregar() {
@@ -821,14 +813,21 @@ function FaturamentoPlataformas({ onMudou }) {
           continue
         }
         if (ehPlanilha(file)) {
-          // 99 Food ou Keeta: uma entrada por loja × mês da planilha
           const dados = await file.arrayBuffer()
+          // Mercado Pago (planilha de Vendas): Ativação e Balcão por mês da compra
+          const vendasMP = await lerVendasMercadoPagoXlsx(dados)
+          if (vendasMP) {
+            await filaMercadoPago(vendasMP, file.name)
+            setLendo(n => n - 1)
+            continue
+          }
+          // 99 Food ou Keeta: uma entrada por loja × mês da planilha
           let meses
           try { meses = await lerPlanilha99(dados, todas.filter(x => x.canal === '99 Food')) } catch (e99) {
             if (!/Não achei a aba/.test(e99.message)) throw e99
             try { meses = await lerPlanilhaKeeta(dados) } catch (eK) {
               if (!/Não achei a aba/.test(eK.message)) throw eK
-              throw new Error('planilha não reconhecida: use a "Detalhes da fatura" da 99 Food ou o "Billing report" da Keeta.')
+              throw new Error('planilha não reconhecida: use a "Detalhes da fatura" da 99 Food, o "Billing report" da Keeta ou a planilha de Vendas do Mercado Pago.')
             }
           }
           if (!meses.length) throw new Error('Nenhum pedido encontrado na planilha.')
@@ -892,16 +891,14 @@ function FaturamentoPlataformas({ onMudou }) {
             <b>99 Food:</b> planilha "Detalhes da fatura" (.xlsx) de cada loja; pode ser de vários meses, o sistema separa pelo mês da cobrança.{' '}
             <b>Keeta:</b> Financials › Download › Billing report (.xlsx) do mês.{' '}
             <b>Site:</b> busca os pedidos do mês direto na Shopify (brindes da régua ficam fora da receita e dos descontos).{' '}
-            <b>Mercado Pago:</b> Relatórios › Vendas (.csv): lojas Ativação e Loja (Balcão, desde jul/26).
+            <b>Mercado Pago:</b> tela Vendas › Baixar (.xlsx) do mês inteiro, ou Relatórios › Vendas (.csv): caixas Ativação e Loja/DECK 03 (Balcão, desde jul/26).
+            Mercado Livre e links de pagamento ficam de fora (já vêm da planilha do ML e do Bling); do Pix do site e dos links entram só as tarifas.
             Você confere cada loja × mês antes de salvar.
           </div>
         </div>
         <input type="month" className="form-input" value={mes} onChange={e => setMes(e.target.value)} style={{ width: 160, fontSize: 13 }} />
         <button className="btn btn-primary btn-sm" disabled={semTab || lendo > 0} onClick={() => ref.current?.click()}>
           {lendo > 0 ? <RefreshCw size={13} className="spin" /> : <Camera size={13} />} {lendo > 0 ? `Lendo ${lendo} arquivo(s)…` : 'Ler print ou planilha'}
-        </button>
-        <button className="btn btn-primary btn-sm" disabled={semTab || fechado || buscandoMP} onClick={buscarMercadoPago} title="Vendas do mês no Mercado Pago (maquininhas Ativação e Loja, Pix do site): o mesmo que o relatório de Vendas .csv">
-          <RefreshCw size={13} className={buscandoMP ? 'spin' : ''} /> {buscandoMP ? 'Buscando no Mercado Pago…' : 'Ativação e Balcão: buscar no Mercado Pago'}
         </button>
         <button className="btn btn-primary btn-sm" disabled={semTab || fechado || buscandoSite} onClick={buscarShopify} title="Pedidos do mês na Shopify, sem os brindes da régua">
           {buscandoSite ? <RefreshCw size={13} className="spin" /> : <RefreshCw size={13} />} {buscandoSite ? 'Buscando na Shopify…' : 'Site: buscar na Shopify'}

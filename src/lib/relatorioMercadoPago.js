@@ -1,6 +1,8 @@
 import { lerCSV } from './dre'
+import { lerXlsx } from './lerXlsx'
 
-// Mercado Pago › Relatórios › Vendas (.csv) → faturamento por mês da compra, por loja do Mercado Pago:
+// Mercado Pago › Relatórios › Vendas (.csv) ou a planilha de Vendas (.xlsx, tela "Vendas" › Baixar)
+// → faturamento por mês da compra, por loja do Mercado Pago:
 //   loja "Ativação"                → canal 'Ativação' (Venda Ativação)
 //   loja "Loja" a partir de jul/26 → canal 'Balcão'   (Venda Balcão); antes disso já está em Venda Direta (Bling)
 //   o resto (Pix do e-commerce, links de pagamento de B2B, checkout) fica fora: já vem da Shopify e do Bling
@@ -21,15 +23,68 @@ export function lerRelatorioMercadoPago(texto) {
   return agruparVendasMP(cab, linhas)
 }
 
+// Planilha de Vendas (.xlsx): título "Vendas de 1 nov 2026 a 30 nov 2026", cabeçalho com "Número da transação"
+// e uma linha por venda (as linhas seguintes sem número são os itens dela). Devolve null se não for essa planilha.
+// Colunas usadas: Data da transação ("28 nov 16:49 hs", sem ano: o ano vem do título), Estado, Recebimento (valor
+// da venda), Tarifas e impostos, Cancelamentos e reembolsos, Canal de venda, Ferramenta de pagamento (Point ou
+// Código QR = maquininha do caixa), Loja e Caixa. "Total a receber" não é usado: em vendas de vários itens ele
+// não bate com recebimento − tarifas.
+const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const mesPt = s => MESES_PT.indexOf(String(s || '').slice(0, 3).toLowerCase()) + 1
+export async function lerVendasMercadoPagoXlsx(dados) {
+  const [aba] = await lerXlsx(dados)
+  const linhas = aba?.linhas || []
+  const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim()
+  const h = linhas.findIndex(l => (l || []).some(c => /^n[uú]mero da transa[cç][aã]o$/i.test(txt(c))))
+  if (h < 0) return null
+  const cabX = linhas[h].map(txt)
+  const c = re => cabX.findIndex(x => re.test(x))
+  const ix = { id: c(/^n[uú]mero da transa/i), data: c(/^data da transa/i), estado: c(/^estado$/i), valor: c(/^recebimento$/i),
+    tarifas: c(/^tarifas/i), cancel: c(/^cancelamentos/i), canalVenda: c(/^canal de venda$/i), ferramenta: c(/^ferramenta de pagamento$/i),
+    loja: c(/^loja$/i), caixa: c(/^caixa$/i) }
+  if ([ix.id, ix.data, ix.valor, ix.loja, ix.caixa, ix.ferramenta].some(i => i < 0)) {
+    throw new Error('Planilha de Vendas do Mercado Pago sem as colunas esperadas (Data da transação, Recebimento, Ferramenta de pagamento, Loja, Caixa).')
+  }
+  // ano de cada mês: pelo período do título (ex.: "Vendas de 1 dez 2026 a 31 jan 2027")
+  const titulo = linhas.slice(0, h).flat().map(txt).join(' ')
+  const per = titulo.match(/de \d{1,2} (\w{3})\w* (\d{4}) a \d{1,2} (\w{3})\w* (\d{4})/i)
+  if (!per) throw new Error('Planilha de Vendas do Mercado Pago: não achei o período no título (ex.: "Vendas de 1 nov 2026 a 30 nov 2026").')
+  const [mIni, aIni, aFim] = [mesPt(per[1]), +per[2], +per[4]]
+  const anoDo = m => (aIni === aFim || m >= mIni ? aIni : aFim)
+  const status = e => /aprovad/i.test(e) ? 'approved' : /parcial/i.test(e) ? 'partially_refunded' : /devolvid|reembols|estornad/i.test(e) ? 'refunded' : 'rejected'
+  const num = v => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.'))) || 0
+  const cab = ['date_created', 'status', 'transaction_amount', 'mercadopago_fee', 'amount_refunded', 'net_received_amount',
+    'marketplace', 'description', 'poi_type', 'pos_name']
+  const saida = [], vistas = new Set()
+  for (const l of linhas.slice(h + 1)) {
+    if (!l || !txt(l[ix.id])) continue   // linhas de item da venda de cima
+    if (vistas.has(txt(l[ix.id]))) continue   // mesma venda duas vezes no arquivo: conta uma
+    vistas.add(txt(l[ix.id]))
+    const d = txt(l[ix.data]).match(/^(\d{1,2}) (\w{3})\w* (\d{1,2}):(\d{2})/)
+    if (!d) continue
+    const m = mesPt(d[2])
+    if (!m) continue
+    const valor = num(l[ix.valor]), tarifas = num(l[ix.tarifas]), cancel = num(l[ix.cancel])
+    const ferr = txt(l[ix.ferramenta])
+    saida.push([
+      `${d[1].padStart(2, '0')}/${String(m).padStart(2, '0')}/${anoDo(m)} ${d[3].padStart(2, '0')}:${d[4]}:00`,
+      status(txt(l[ix.estado])), valor, tarifas, Math.abs(cancel), r2(valor + tarifas),
+      ix.canalVenda >= 0 ? txt(l[ix.canalVenda]) : '', txt(l[ix.loja]),
+      /^point$/i.test(ferr) ? 'POINT' : /c[oó]digo qr/i.test(ferr) ? 'INSTORE' : ferr, txt(l[ix.caixa]),
+    ])
+  }
+  return agruparVendasMP(cab, saida)
+}
+
 // cab: códigos das colunas do relatório (date_created, status, ...); linhas: valores na mesma ordem.
-// Usado pelo .csv e pela API do Mercado Pago (api/financeiro, ação mercadopago, devolve no mesmo formato).
+// Usado pelo .csv e pela planilha .xlsx (lerVendasMercadoPagoXlsx, que monta as mesmas colunas).
 export function agruparVendasMP(cab, linhas) {
   const col = k => cab.indexOf(k)
   const ix = { data: col('date_created'), status: col('status'), valor: col('transaction_amount'), tarifa: col('mercadopago_fee'),
     plataforma: col('marketplace_fee'), cupom: col('coupon_fee'), liquido: col('net_received_amount'), devolvido: col('amount_refunded'),
     parcelamento: col('financing_fee'), marketplace: col('marketplace'), loja: col('description'), pagamento: col('payment_type'), motivo: col('reason'),
-    // só a API traz: origem do pagamento (POINT = maquininha, INSTORE = código QR do caixa), caixa e tipo de pedido
-    origem: col('poi_type'), caixa: col('pos_name'), pedido: col('order_type') }
+    // só a planilha .xlsx traz: origem do pagamento (POINT = maquininha, INSTORE = código QR do caixa) e o caixa
+    origem: col('poi_type'), caixa: col('pos_name') }
   if (ix.data < 0 || ix.valor < 0 || ix.loja < 0) {
     throw new Error('Não reconheci o arquivo: esperava o relatório de Vendas do Mercado Pago (.csv), com a coluna "Nome da loja".')
   }
@@ -42,7 +97,7 @@ export function agruparVendasMP(cab, linhas) {
     const loja = String(r[ix.loja] || '').trim()
     let canal = null
     const dia = String(r[ix.data] || '').replace(/^(\d{2})\/(\d{2})\/(\d{4}).*/, '$3-$2-$1')
-    // Pela API: só maquininha (Point) e código QR do caixa contam. A loja "Geral" tem o caixa "Ativação";
+    // Na planilha .xlsx: só maquininha (Point) e código QR do caixa contam. A loja "Geral" tem o caixa "Ativação";
     // a loja "Loja" tem o caixa "DECK 03". No .csv a coluna de loja já traz "Ativação" ou "Loja".
     const caixa = ix.caixa >= 0 ? String(r[ix.caixa] || '').trim() : ''
     const naMaquininha = ix.origem < 0 || ['POINT', 'INSTORE'].includes(String(r[ix.origem] || '').trim())
@@ -57,7 +112,6 @@ export function agruparVendasMP(cab, linhas) {
       // vendas do Mercado Livre também aparecem aqui (com a tarifa do ML em marketplace_fee): receita e tarifas
       // já vêm da planilha do Mercado Livre, então ficam de fora inteiras
       const ehML = pos(ix.plataforma) > 0 || (ix.marketplace >= 0 && /MELI|mercado ?livre/i.test(r[ix.marketplace] || ''))
-        || (ix.pedido >= 0 && /mercadolibre/i.test(r[ix.pedido] || ''))
       if (ehML) { fora['Mercado Livre (já vem da planilha do ML)'] = (fora['Mercado Livre (já vem da planilha do ML)'] || 0) + valor; continue }
       const k = /^loja$/i.test(loja) ? 'Loja antes de jul/26 (já em Venda Direta)' : loja ? `Loja ${loja}` : 'Sem loja (Pix do site, links de pagamento)'
       fora[k] = (fora[k] || 0) + valor

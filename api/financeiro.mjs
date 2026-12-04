@@ -24,7 +24,6 @@
 // POST {acao:'itens', ids:[...]}  itens (código, quantidade) de até 40 pedidos; `faltam` se o Bling pediu pausa.
 // POST {acao:'resumoCaixa', mes}  extrato do Bling do mês (id, data, valor, conta) para conferir o caixa do sistema.
 // POST {acao:'pagas', tipo:'pagar'|'receber', de, ate}  contas pagas no período (prova da competência).
-// POST {acao:'mercadopago', mes}  vendas do mês no Mercado Pago (API, MP_ACCESS_TOKEN), no formato do relatório .csv.
 // POST {acao:'melhorenvio', mes}  etiquetas do mês no Melhor Envio (API, MELHORENVIO_TOKEN).
 // POST {acao:'lalamove', mes}  corridas da Lalamove chamadas pelo sistema no mês (lalamove_corridas).
 //
@@ -296,62 +295,6 @@ async function pedidosDoMes(tk, mes) {
     .sort((a, b) => b.pedidos - a.pedidos)
   return { mes, lojas: lista, pedidos: lista.reduce((t, l) => t + l.pedidos, 0), lidos: vistos.size, marketing }
 }
-// ───────────── Mercado Pago (só leitura): vendas do mês no formato do relatório de Vendas (.csv) ─────────────
-// Mesmas colunas que src/lib/relatorioMercadoPago.js lê; "description" é o nome da loja (Point/QR), como no relatório.
-const MP_COLS = ['date_created', 'status', 'transaction_amount', 'mercadopago_fee', 'marketplace_fee', 'coupon_fee',
-  'net_received_amount', 'amount_refunded', 'financing_fee', 'marketplace', 'description', 'payment_type', 'reason',
-  // a partir daqui só a API traz: de onde veio o pagamento (maquininha Point, Pix do site, link, Mercado Livre)
-  'poi_type', 'poi_sub_type', 'operation_type', 'order_type', 'pos_name', 'store_id', 'pos_id', 'payment_id']
-async function mp(caminho) {
-  const r = await fetch('https://api.mercadopago.com' + caminho, { headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}` } })
-  const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(`Mercado Pago: ${j.message || r.status}`)
-  return j
-}
-async function vendasMercadoPago(mes, ids = []) {
-  const eu = await mp('/users/me')
-  const lojas = {}
-  try { for (const s of (await mp(`/users/${eu.id}/stores/search?limit=100`)).results || []) lojas[String(s.id)] = s.name } catch { /* sem lojas cadastradas */ }
-  const caixas = {}
-  try { for (const c of (await mp('/pos?limit=100')).results || []) caixas[String(c.id)] = c.name } catch { /* sem caixas cadastrados */ }
-  // Um dia por vez: com o mês inteiro numa busca só, a paginação do Mercado Pago repete e pula
-  // pagamentos (novembro/2026 voltou 300 linhas, com páginas sobrepostas e sem 09 a 12/11).
-  // Cada dia tem bem menos de 100 pagamentos; mesmo assim pagina e não repete o mesmo id.
-  const vistos = new Set(), pagamentos = [], conferencia = []
-  const nDias = Number(ultimoDia(mes).slice(8, 10))
-  for (let d = 1; d <= nDias; d++) {
-    const dia = `${mes}-${String(d).padStart(2, '0')}`
-    let total = 0, recebidos = 0
-    for (let offset = 0; offset < 1000; offset += 100) {
-      const j = await mp(`/v1/payments/search?${qs({ sort: 'date_created', criteria: 'asc', range: 'date_created',
-        begin_date: `${dia}T00:00:00.000-03:00`, end_date: `${dia}T23:59:59.999-03:00`, limit: 100, offset })}`)
-      for (const p of j.results || []) { recebidos++; if (!vistos.has(p.id)) { vistos.add(p.id); pagamentos.push(p) } }
-      total = Number(j.paging?.total) || 0
-      if (!j.results || j.results.length < 100 || offset + 100 >= total) break
-    }
-    conferencia.push({ dia, total, recebidos })   // total = o que o Mercado Pago diz ter no dia; recebidos = o que veio
-  }
-  // conferência avulsa: pagamentos pedidos pelo número (ex.: os que estão no relatório e não vieram na busca)
-  for (const id of ids.slice(0, 20)) {
-    try {
-      const p = await mp(`/v1/payments/${id}`)
-      conferencia.push({ id, date_created: p.date_created, date_approved: p.date_approved, status: p.status, valor: p.transaction_amount,
-        collector: p.collector_id, eu: eu.id, poi: p.point_of_interaction?.type, caixa: caixas[String(p.pos_id || '')] || p.pos_id || '' })
-    } catch (e) { conferencia.push({ id, erro: e.message }) }
-  }
-  pagamentos.sort((a, b) => new Date(a.date_created) - new Date(b.date_created))
-  const linhas = []
-  for (const p of pagamentos) {
-    const fee = t => (p.fee_details || []).filter(f => f.type === t).reduce((s, f) => s + (Number(f.amount) || 0), 0)
-    const dc = String(p.date_created || '')   // 2026-10-05T10:03:45.000-03:00 → 05/10/2026 10:03:45 (horário de Brasília)
-    linhas.push([`${dc.slice(8, 10)}/${dc.slice(5, 7)}/${dc.slice(0, 4)} ${dc.slice(11, 19)}`, p.status, p.transaction_amount, fee('mercadopago_fee'),
-      fee('application_fee'), p.coupon_amount || 0, p.transaction_details?.net_received_amount || 0, p.transaction_amount_refunded || 0,
-      fee('financing_fee'), p.marketplace || '', lojas[String(p.store_id || '')] || '', p.payment_type_id || '', p.description || '',
-      p.point_of_interaction?.type || '', p.point_of_interaction?.sub_type || '', p.operation_type || '', p.order?.type || '',
-      caixas[String(p.pos_id || '')] || '', p.store_id || '', p.pos_id || '', p.id])
-  }
-  return { mes, cab: MP_COLS, linhas, conferencia }
-}
 
 // ───────────── Melhor Envio (só leitura): etiquetas do mês, para os fretes por competência ─────────────
 async function enviosMelhorEnvio(mes) {
@@ -436,13 +379,6 @@ export default async function handler(req, res) {
         throw e
       }
       return res.status(200).json({ mes, lancamentos: Object.values(itens) })
-    }
-    if (acao === 'mercadopago') {
-      const mes = String(req.body.mes || '')
-      if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ erro: 'Mês inválido' })
-      if (!process.env.MP_ACCESS_TOKEN) return res.status(400).json({ erro: 'Falta configurar MP_ACCESS_TOKEN na Vercel (Mercado Pago › Suas integrações › Credenciais de produção › Access Token).' })
-      const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(String).filter(x => /^\d+$/.test(x))
-      return res.status(200).json(await vendasMercadoPago(mes, ids))
     }
     if (acao === 'lalamove') {
       // corridas chamadas pelo sistema (Expedição › baixa), em produção, no mês (horário de Brasília)
