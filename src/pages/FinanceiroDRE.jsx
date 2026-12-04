@@ -93,6 +93,10 @@ function DescItem({ x, visao }) {
   </>
 }
 
+// No caixa o CMV é o que foi pago aos fornecedores no mês (o plano de contas descreve a competência:
+// "fechamento de estoque", "R$ por pedido")
+const nomeNaVisao = (p, visao) => visao === 'caixa' && p.grupo === 'cmv' ? p.nome.replace(/\s*\([^)]*\)\s*$/, '') + ' (compras pagas)' : p.nome
+
 // ── DRE ───────────────────────────────────────────────────────────────────────
 function TelaDRE({ d }) {
   const [visao, setVisao] = useState('competencia')
@@ -118,7 +122,7 @@ function TelaDRE({ d }) {
   const grupo = id => {
     const g = GRUPOS.find(x => x.id === id), contas = d.plano.filter(p => p.grupo === id)
     linhas.push(<tr key={'g' + id}><td colSpan={3} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>{g.nome}</td></tr>)
-    for (const p of contas) if (v[p.id]) linha(p.id, p.nome, v[p.id].valor, p.id === 'fin.desp' ? -1 : g.sinal)
+    for (const p of contas) if (v[p.id]) linha(p.id, nomeNaVisao(p, visao), v[p.id].valor, p.id === 'fin.desp' ? -1 : g.sinal)
   }
   grupo('rec'); if (v._semrec) linha('_semrec', '⚠ Receita sem classificação', v._semrec.valor, 1)
   total('Faturamento bruto', c.bruta); grupo('ded'); total('Faturamento líquido', c.liq)
