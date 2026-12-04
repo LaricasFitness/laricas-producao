@@ -5,6 +5,7 @@ import {
   carregarFechamentos, calcularTeorico, calcularCMVMes, reabrirMes,
   dataFechamentoPrevista, ultimoDia,
 } from '../lib/cmv'
+import { ehRevenda } from '../lib/dreLaricas'
 
 function fmt(n, d = 2) { return Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) }
 function fmtR(n) { return `R$ ${fmt(n, 2)}` }
@@ -64,7 +65,11 @@ export default function ControleEstoque() {
 
   const labelMes = new Date(mes + '-15').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const linhas = dados?.cmv?.linhas || []
-  const linhasMP = linhas.filter(l => l.tipo === 'mp')
+  // Mercadoria para revenda (comprada pronta, ex.: Wafer): sai do estoque na venda, não na produção —
+  // fica fora da matéria-prima e do Real × Teórico (não tem ficha). Na DRE entra no CMV, em conta própria.
+  const linhasMP = linhas.filter(l => l.tipo === 'mp' && !ehRevenda(l))
+  const linhasRev = linhas.filter(l => l.tipo === 'mp' && ehRevenda(l))
+  const realRev = soma(linhasRev, 'cmv_valor')
   const linhasEmb = linhas.filter(l => l.tipo === 'emb')
   // Embalagem por estoque (inicial + compras − final) × pela produção + perda (sem contagem, ou antes de dez/26)
   const linhasEmbEst = linhasEmb.filter(l => l.ef_origem !== 'producao')
@@ -96,7 +101,7 @@ export default function ControleEstoque() {
         { header: 'CMV real (R$)',     key: 'cmv_valor', tipo: 'moeda', largura: 14 },
         { header: 'Teórico (R$)',      key: 'teorico_valor', tipo: 'moeda', largura: 14 },
       ],
-      linhas: linhas.map(l => ({ ...l, tipo: l.tipo === 'mp' ? 'Matéria-prima' : 'Embalagem' })),
+      linhas: linhas.map(l => ({ ...l, tipo: l.tipo !== 'mp' ? 'Embalagem' : ehRevenda(l) ? 'Revenda' : 'Matéria-prima' })),
     })
   }
 
@@ -234,7 +239,8 @@ export default function ControleEstoque() {
                 {[
                   ['Matéria-prima', realMP],
                   ['Embalagem', realEmb],
-                  ['CMV real total', realMP + realEmb],
+                  ...(linhasRev.length ? [['Mercadoria para revenda', realRev]] : []),
+                  ['CMV real total', realMP + realEmb + realRev],
                 ].map(([l, v]) => (
                   <div key={l} className="card card-pad" style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: 10, color: 'var(--gray-400)', fontWeight: 700, textTransform: 'uppercase' }}>{l}</div>
@@ -243,6 +249,10 @@ export default function ControleEstoque() {
                 ))}
               </div>
               <TabelaReal titulo="🧂 Matéria-prima" sub="contagem física no último dia do mês" lista={linhasMP} total={realMP} />
+              {linhasRev.length > 0 && (
+                <TabelaReal titulo="🛒 Mercadoria para revenda" sub="comprada pronta · sai do estoque na venda, não na produção · na DRE, CMV de revenda"
+                  lista={linhasRev} total={realRev} />
+              )}
               {linhasEmbEst.length > 0 && (
                 <TabelaReal titulo="📦 Embalagens e rótulos" sub="contagem física no último dia do mês" lista={linhasEmbEst} total={realEmbEst} />
               )}
@@ -503,6 +513,12 @@ export default function ControleEstoque() {
             return (
               <>
                 <Grupo titulo="🧂 Matéria-prima" lista={linhasMP} real={realMP} teo={teoMP} />
+                {linhasRev.length > 0 && (
+                  <div className="card card-pad" style={{ fontSize: 12, color: 'var(--gray-500)' }}>
+                    <b style={{ color: 'var(--gray-700)' }}>🛒 Mercadoria para revenda: {fmtR(realRev)}</b> ({linhasRev.map(l => l.nome).join(', ')}) — comprada
+                    pronta, não passa por ficha técnica: não há teórico para comparar. Entra no CMV da DRE, na conta de revenda.
+                  </div>
+                )}
                 {linhasEmbEst.length > 0 && <Grupo titulo="📦 Embalagens e rótulos" lista={linhasEmbEst} real={realEmbEst} teo={teoEmbEst} />}
                 {linhasEmbProd.length > 0 && (
                   <div className="card card-pad" style={{ fontSize: 12, color: 'var(--gray-500)' }}>
