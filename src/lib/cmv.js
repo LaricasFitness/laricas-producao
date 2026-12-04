@@ -428,6 +428,11 @@ export async function calcularCMVMes(mes, { base, fechamentos, teorico } = {}) {
       const compras = { qtd: doMes.reduce((s, c) => s + c.qtd, 0), valor: doMes.reduce((s, c) => s + c.valor, 0) }
       const atr = atrasadas[tipo][item.id] || { qtd: 0, valor: 0 }
 
+      // Insumo sem custo (água da torneira): fica na ficha para o rendimento, mas não
+      // tem estoque nem compra — não entra no CMV nem aparece como diferença de 100%.
+      if (tipo === 'mp' && !(parseFloat(item.custo_unitario) > 0) && !compras.qtd && !atr.qtd &&
+          !(base.contagens.mp[item.id] || []).some(c => c.qtd)) continue
+
       const e = estoqueEm(base, tipo, item.id, fim)
       const ef = e ? { ...e, valor: valorPEPS(base, tipo, item, e.qtd, fim) } : null
       // Embalagem nunca contada: sem estoque inicial ou final, segue pela produção (não some do CMV)
