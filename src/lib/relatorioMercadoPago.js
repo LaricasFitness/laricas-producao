@@ -27,7 +27,9 @@ export function agruparVendasMP(cab, linhas) {
   const col = k => cab.indexOf(k)
   const ix = { data: col('date_created'), status: col('status'), valor: col('transaction_amount'), tarifa: col('mercadopago_fee'),
     plataforma: col('marketplace_fee'), cupom: col('coupon_fee'), liquido: col('net_received_amount'), devolvido: col('amount_refunded'),
-    parcelamento: col('financing_fee'), marketplace: col('marketplace'), loja: col('description'), pagamento: col('payment_type'), motivo: col('reason') }
+    parcelamento: col('financing_fee'), marketplace: col('marketplace'), loja: col('description'), pagamento: col('payment_type'), motivo: col('reason'),
+    // só a API traz: origem do pagamento (POINT = maquininha, INSTORE = código QR do caixa), caixa e tipo de pedido
+    origem: col('poi_type'), caixa: col('pos_name'), pedido: col('order_type') }
   if (ix.data < 0 || ix.valor < 0 || ix.loja < 0) {
     throw new Error('Não reconheci o arquivo: esperava o relatório de Vendas do Mercado Pago (.csv), com a coluna "Nome da loja".')
   }
@@ -40,8 +42,14 @@ export function agruparVendasMP(cab, linhas) {
     const loja = String(r[ix.loja] || '').trim()
     let canal = null
     const dia = String(r[ix.data] || '').replace(/^(\d{2})\/(\d{2})\/(\d{4}).*/, '$3-$2-$1')
-    if (/^ativa[cç][aã]o$/i.test(loja) || (/^loja$/i.test(loja) && ATIVACAO_NA_LOJA.includes(dia))) canal = 'Ativação'
-    else if (/^loja$/i.test(loja) && mes >= BALCAO_DESDE) canal = 'Balcão'
+    // Pela API: só maquininha (Point) e código QR do caixa contam. A loja "Geral" tem o caixa "Ativação";
+    // a loja "Loja" tem o caixa "DECK 03". No .csv a coluna de loja já traz "Ativação" ou "Loja".
+    const caixa = ix.caixa >= 0 ? String(r[ix.caixa] || '').trim() : ''
+    const naMaquininha = ix.origem < 0 || ['POINT', 'INSTORE'].includes(String(r[ix.origem] || '').trim())
+    const ehAtivacao = /^ativa[cç][aã]o$/i.test(loja) || /^ativa[cç][aã]o$/i.test(caixa)
+    const ehLoja = /^loja$/i.test(loja)
+    if (naMaquininha && (ehAtivacao || (ehLoja && ATIVACAO_NA_LOJA.includes(dia)))) canal = 'Ativação'
+    else if (naMaquininha && ehLoja && mes >= BALCAO_DESDE) canal = 'Balcão'
     const valor = num(r[ix.valor])
     // tarifas e descontos vêm com sinal negativo no relatório: no lançamento ficam positivos
     const pos = i => i >= 0 ? Math.abs(num(r[i])) : 0
@@ -49,6 +57,7 @@ export function agruparVendasMP(cab, linhas) {
       // vendas do Mercado Livre também aparecem aqui (com a tarifa do ML em marketplace_fee): receita e tarifas
       // já vêm da planilha do Mercado Livre, então ficam de fora inteiras
       const ehML = pos(ix.plataforma) > 0 || (ix.marketplace >= 0 && /MELI|mercado ?livre/i.test(r[ix.marketplace] || ''))
+        || (ix.pedido >= 0 && /mercadolibre/i.test(r[ix.pedido] || ''))
       if (ehML) { fora['Mercado Livre (já vem da planilha do ML)'] = (fora['Mercado Livre (já vem da planilha do ML)'] || 0) + valor; continue }
       const k = /^loja$/i.test(loja) ? 'Loja antes de jul/26 (já em Venda Direta)' : loja ? `Loja ${loja}` : 'Sem loja (Pix do site, links de pagamento)'
       fora[k] = (fora[k] || 0) + valor
