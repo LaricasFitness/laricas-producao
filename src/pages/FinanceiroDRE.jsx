@@ -166,7 +166,42 @@ function TelaDRE({ d }) {
         {K.map(([r, val, f]) => <div key={r} className="card card-pad"><div style={{ fontSize: 12, color: 'var(--gray-500)' }}>{r}</div><div style={{ fontSize: 20, fontWeight: 800 }}>{val}</div><div style={{ fontSize: 11, color: 'var(--gray-500)' }}>{f}</div></div>)}
         {d.comp?.fechado_em && d.comp?.valores?.ll != null && Math.abs(d.comp.valores.ll - c.ll) > 1 && visao === 'competencia' && (
           <div className="alert-banner warning">No fechamento o lucro líquido era {brl(d.comp.valores.ll)}; hoje dá {brl(c.ll)}. Algo mudou depois (regras ou plano).</div>)}
+        {visao === 'caixa' && <EstoqueNoCaixa d={d} resultado={c.ll} />}
       </div>
+    </div>
+  )
+}
+
+// Visão Caixa: a compra sai do caixa quando é paga, mas o que não foi consumido continua no estoque.
+// Mostra o estoque contado no início e no fim do mês (o mesmo do fechamento do CMV e da prova da competência)
+// e o resultado de caixa somado ao que o estoque cresceu. Estoque não é dinheiro disponível: é caixa que
+// virou produto e volta como venda.
+function EstoqueNoCaixa({ d, resultado }) {
+  const c = useMemo(() => conciliacaoCMV(d), [d])
+  const [mm, setMm] = useState(null)
+  useEffect(() => {
+    carregarComponentes().then(cfg => setMm({ ini: valorNaMMEm(cfg, ultimoDia(mesAnterior(d.mes))), fim: valorNaMMEm(cfg, ultimoDia(d.mes)) })).catch(() => setMm(null))
+  }, [d.mes])
+  const partes = [['Matéria-prima', c.mp], ['Embalagem do produto', c.emb], ['Revenda (Wafer)', c.revenda], ['Display e filme na MM', mm && { ei: mm.ini, ef: mm.fim }]]
+    .filter(([, x]) => x && (x.ei || x.ef))
+  const ini = partes.reduce((t, [, x]) => t + (x.ei || 0), 0), fim = partes.reduce((t, [, x]) => t + (x.ef || 0), 0), varia = fim - ini
+  if (!partes.length) return null
+  const L = (t, v, forte, cor) => <tr style={forte ? { fontWeight: 800 } : undefined}><td style={{ padding: '3px 0' }}>{t}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: cor }}>{brl(v)}</td></tr>
+  return (
+    <div className="card card-pad" style={{ fontSize: 12 }}>
+      <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>Estoque no fim do mês</div>
+      <div style={{ fontSize: 20, fontWeight: 800 }}>{brl(fim)}</div>
+      <div style={{ fontSize: 11, color: 'var(--gray-500)', marginBottom: 6 }}>no início: {brl(ini)} · {varia >= 0 ? 'subiu' : 'desceu'} {brl(Math.abs(varia))}{d.cmvProvisorio ? ' · provisório (mês sem fechamento do CMV)' : ''}</div>
+      <table style={{ width: '100%' }}><tbody>
+        {partes.map(([nome, x]) => <tr key={nome}><td style={{ padding: '2px 0', color: 'var(--gray-600)' }}>{nome}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{brl(x.ef || 0)}</td></tr>)}
+        <tr><td colSpan={2} style={{ borderTop: '1px solid var(--gray-100)', paddingTop: 4 }} /></tr>
+        {L('Resultado de caixa', resultado, false, resultado < 0 ? 'var(--danger)' : undefined)}
+        {L(varia >= 0 ? '+ Caixa que virou estoque' : '− Estoque consumido (pago antes)', varia)}
+        {L('= Resultado contando o estoque', resultado + varia, true, resultado + varia < 0 ? 'var(--danger)' : 'var(--ok)')}
+      </tbody></table>
+      <div style={{ fontSize: 11, color: 'var(--gray-500)', marginTop: 6, lineHeight: 1.5 }}>
+        Estoque não é dinheiro disponível: é caixa que virou produto e volta como venda. Contagem do último dia do mês
+        (itens sem contagem ficam de fora).</div>
     </div>
   )
 }
