@@ -538,7 +538,9 @@ function TelaReceitas({ d, fechado, onSalvo }) {
       let n = 0
       setLinhas(ls => ls.map(row => {
         const c = (canais || []).find(x => nomeCanal(x) === row.canal)
-        const loja = (bl.lojas || []).find(l => new RegExp(`^${row.canal === 'Venda direta' ? 'venda direta' : row.canal}`, 'i').test(l.nome))
+        // Revenda soma a loja "Laricas Experience - Pago" (revenda paga por boleto, sem NF)
+        const lojas = (bl.lojas || []).filter(l => (row.canal === 'Revenda' ? /^revenda|laricas experience/i : new RegExp(`^${row.canal === 'Venda direta' ? 'venda direta' : row.canal}`, 'i')).test(l.nome))
+        const loja = lojas.length ? { bruto: lojas.reduce((t, l) => t + (l.totalProdutos || l.total || 0), 0), desc: lojas.reduce((t, l) => t + Math.max(0, (l.totalProdutos || 0) - (l.total || 0)), 0) } : null
         // nº de vendas do relatório ("Vendas (133)"), para a sacola da ativação e os pedidos dos deliverys
         const nVendas = +(String((c?.detalhes || []).find(x => x.grupo === 'vendas')?.descricao || '').match(/\((\d+)/) || [])[1] || 0
         if (num(row.bruto)) return nVendas && !num(row.pedidos) ? { ...row, pedidos: nVendas } : row
@@ -559,7 +561,7 @@ function TelaReceitas({ d, fechado, onSalvo }) {
             comissao: r2((+c?.taxas || 0) + (+c?.servicos || 0) - (+c?.ajustes || 0)) || '', pedidos: (nVendas + (pix?.pedidos || 0)) || '' }
         }
         if (c) { n++; return { ...row, pedidos: num(row.pedidos) || nVendas || '', bruto: +c.vendas || '', descontos: +c.promocoes || '', comissao: ((+c.taxas || 0) + (+c.servicos || 0) - (+c.ajustes || 0)) || '' } }
-        if (loja && ['Revenda', 'Venda direta'].includes(row.canal)) { n++; return { ...row, bruto: loja.totalProdutos || loja.total, descontos: Math.max(0, Math.round(((loja.totalProdutos || 0) - (loja.total || 0)) * 100) / 100) || '' } }
+        if (loja && ['Revenda', 'Venda direta'].includes(row.canal)) { n++; return { ...row, bruto: Math.round(loja.bruto * 100) / 100, descontos: Math.round(loja.desc * 100) / 100 || '' } }
         return row
       }))
       if (r.ok) { setPedBling(bl.pedidos); setPorLoja((bl.lojas || []).map(({ ids, ...l }) => l)) }   // ids dos pedidos não vão para o banco
@@ -588,7 +590,7 @@ function TelaReceitas({ d, fechado, onSalvo }) {
       <div className="card card-pad" style={{ fontSize: 13, color: 'var(--gray-600)', lineHeight: 1.6 }}>
         Receita por competência, por canal: <b>bruto</b> no faturamento, <b>descontos e promoções</b> pagos pela Laricas nas deduções,
         <b> comissão da plataforma</b> nas despesas variáveis comerciais. Os <b>pedidos</b> (de cada delivery + os do Bling) × R$ por pedido viram a embalagem de envio no CMV.
-        Revenda e venda direta: pelas vendas do Bling. Balcão: Mercado Pago + PIX. Keeta: bruto.
+        Revenda (com a loja Laricas Experience) e venda direta: pelas vendas do Bling. Balcão: Mercado Pago + PIX. Keeta: bruto.
         {!fechado && <div style={{ marginTop: 8 }}><button className="btn btn-ghost btn-sm" onClick={preencher} disabled={ocupado}><RefreshCw size={13} className={ocupado ? 'spin' : ''} /> Preencher o que está vazio com plataformas e Bling</button></div>}
       </div>
       <div className="card tbl-wrap"><table style={{ minWidth: 760 }}>
