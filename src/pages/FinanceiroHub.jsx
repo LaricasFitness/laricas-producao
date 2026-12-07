@@ -700,7 +700,7 @@ const CAMPOS_CANAL = [
 ]
 const numTxt = v => { const n = parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0 }
 const txtNum = v => v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ',')
-const mesPassado = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+const mesCorrente = () => hojeSP().slice(0, 7)
 const naFila = x => ({ ...x, _k: Date.now() + Math.random() })
 const ORIGENS = { print: 'print', portal: 'portal iFood', planilha: 'planilha', shopify: 'Shopify', digitado: 'digitado' }
 const rotuloOrigem = o => ORIGENS[o] || 'digitado'
@@ -745,7 +745,7 @@ async function gravarTaxasMercadoPago(taxasFora) {
 }
 
 function FaturamentoPlataformas({ onMudou }) {
-  const [mes, setMes] = useState(mesPassado)
+  const [mes, setMes] = useState(mesCorrente)
   const [todas, setTodas] = useState([])   // todos os meses: ensina nome da loja → unidade
   const [fechados, setFechados] = useState(new Set())
   const [semTab, setSemTab] = useState(false)

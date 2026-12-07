@@ -30,7 +30,7 @@ const erroMsg = e => /does not exist|schema cache|42P01/i.test(e?.message || '')
 const ABAS = [['passos', '✅ Passo a passo'], ['dre', '📋 DRE'], ['ano', '📅 Ano'], ['auditoria', '🔎 Auditoria'], ['lanc', '🧾 Lançamentos'], ['receitas', '💰 Receitas'], ['manuais', '✍️ Manuais'], ['plano', '🗂️ Plano e regras']]
 
 export default function FinanceiroDRE() {
-  const [mes, setMes] = useState(mesAnterior(new Date().toISOString().slice(0, 7)))
+  const [mes, setMes] = useState(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7))  // abre no mês corrente
   const [aba, setAba] = useState('passos')
   const [d, setD] = useState(null)
   const [loading, setLoading] = useState(true)
