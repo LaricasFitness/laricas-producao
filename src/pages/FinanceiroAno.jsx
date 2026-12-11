@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { RefreshCw, Download } from 'lucide-react'
 import { GRUPOS, carregarMes, montar, calcular } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
@@ -40,6 +40,12 @@ export default function FinanceiroAno({ ano }) {
   const [conf, setConf] = useState({})           // mes → resultado da conferência com o Bling
   const [conferindo, setConferindo] = useState('')
   const [det, setDet] = useState(null)           // { mes, conta } aberto na tabela
+  const caixa = useRef(), [largura, setLargura] = useState(0)   // largura visível da tabela (os lançamentos abertos cabem nela)
+  useEffect(() => {
+    if (!caixa.current) return
+    const ro = new ResizeObserver(([e]) => setLargura(e.contentRect.width)); ro.observe(caixa.current)
+    return () => ro.disconnect()
+  }, [meses.length > 0])   // eslint-disable-line react-hooks/exhaustive-deps
   const lista = useMemo(() => {
     const hoje = new Date().toISOString().slice(0, 7)
     return MESES.map((_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).filter(m => m <= hoje)
@@ -153,7 +159,7 @@ export default function FinanceiroAno({ ano }) {
         })}
         <td style={{ textAlign: 'right', fontSize: 12 }}>{brl(soma(m => valorConta(m, p.id, p.s)))}</td></tr>)
       if (aberto && aberto[vk][p.id]) linhas.push(<tr key={p.id + ':det'}><td colSpan={meses.length + 2} style={{ padding: 0, background: 'var(--gray-50)' }}>
-        <div style={{ position: 'sticky', left: 0, maxWidth: 'min(1100px, calc(100vw - 60px))', padding: '6px 0' }}>
+        <div style={{ position: 'sticky', left: 0, width: largura ? Math.min(1100, largura) : undefined, maxWidth: '100%', padding: '6px 0' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '0 10px 4px 26px', fontSize: 12 }}>
             <b>{p.nome} · {MESES[+aberto.mes.slice(5) - 1]}/{ano}</b>
             <span style={{ color: 'var(--gray-500)' }}>{aberto[vk][p.id].itens.length} lançamento(s){aberto.d.comp?.fechado_em ? ' · mês fechado' : ''}</span>
@@ -199,7 +205,7 @@ export default function FinanceiroAno({ ano }) {
         <button className="btn btn-ghost btn-sm" onClick={exportar} disabled={!meses.length}><Download size={13} /> Excel</button>
       </div>
       {erro && <div className="alert-banner danger">{erro}</div>}
-      {meses.length > 0 && <div className="card tbl-wrap"><table style={{ minWidth: 300 + meses.length * 95, fontSize: 13 }}>
+      {meses.length > 0 && <div className="card tbl-wrap" ref={caixa}><table style={{ minWidth: 300 + meses.length * 95, fontSize: 13 }}>
         <thead><tr><th>Linha</th>{meses.map(m => <th key={m.mes} style={{ textAlign: 'right' }}>
           {MESES[+m.mes.slice(5) - 1]}{m.d.comp?.fechado_em ? ' 🔒' : ''}</th>)}<th style={{ textAlign: 'right' }}>Total</th></tr></thead>
         <tbody>
