@@ -142,7 +142,7 @@ function TelaDRE({ d, fechado, onSalvo }) {
           <span style={{ fontSize: 12, color: 'var(--gray-500)', flex: 1 }}>Clique numa linha para ver os lançamentos que a somam e trocar a conta de qualquer um deles.</span>
           <button className="btn btn-ghost btn-sm" onClick={exportar}><Download size={13} /> Excel</button>
         </div>
-        {visao === 'competencia' && pelaPlanilha(d) && <div className="alert-banner" style={{ margin: 10 }}>Competência deste mês = DRE gerencial da planilha ({d.comp.extras.planilha.origem}), linha a linha. Nada do sistema entra junto: receitas, contas a pagar e CMV deste mês ficam só como consulta.</div>}
+        {visao === 'competencia' && pelaPlanilha(d) && <div className="alert-banner" style={{ margin: 10 }}>Competência deste mês = DRE gerencial da planilha ({d.comp.extras.planilha.origem}), linha a linha. Nada do sistema entra junto: receitas, contas a pagar e CMV deste mês ficam só como consulta.{(d.comp.extras.planilha.ajustes || []).map((x, i) => <div key={i} style={{ marginTop: 4 }}><b>Diferença para a planilha:</b> linha {x.linha}, {brl(+x.valor)} fora deste mês. {x.descricao}</div>)}</div>}
         <div className="tbl-wrap"><table><thead><tr><th>Linha</th><th style={{ textAlign: 'right' }}>Valor</th><th style={{ textAlign: 'right' }}>% fat. líq.</th></tr></thead><tbody>{linhas}</tbody></table></div>
       </div>
       <div style={{ display: 'grid', gap: 10 }}>
