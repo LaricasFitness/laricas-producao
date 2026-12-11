@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { RefreshCw, Download } from 'lucide-react'
 import { GRUPOS, carregarMes, montar, calcular, pelaPlanilha } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
-import { ItensConta } from './DreItens'
+import { ItensConta, useModoValor, SeletorValor, ValorPct } from './DreItens'
 
 // Financeiro › DRE › Ano: a DRE de cada mês do ano lado a lado (competência ou caixa), e a conferência do caixa
 // com o Bling de hoje, lançamento por lançamento (o que falta, o que sobra e o que mudou de valor).
@@ -39,6 +39,7 @@ export default function FinanceiroAno({ ano }) {
   const [abertos, setAbertos] = useState(new Set())
   const [conf, setConf] = useState({})           // mes → resultado da conferência com o Bling
   const [conferindo, setConferindo] = useState('')
+  const [modo, setModo] = useModoValor()
   const [det, setDet] = useState(null)           // { mes, conta } aberto na tabela
   const caixa = useRef(), [largura, setLargura] = useState(0)   // largura visível da tabela (os lançamentos abertos cabem nela)
   useEffect(() => {
@@ -127,13 +128,16 @@ export default function FinanceiroAno({ ano }) {
     return t
   }
 
+  // valor da célula em R$, % do faturamento bruto do mês (ou do ano, na coluna Total) ou os dois
+  const brutoAno = soma(m => m[chave].bruta)
+  const vp = (v, m) => <ValorPct v={v} base={m ? m[chave].bruta : brutoAno} modo={modo} fmt={brl} />
   const linhas = []
   for (const e of ESTRUTURA) {
     if (e.t) {
       const s = e.neg ? -1 : 1
       linhas.push(<tr key={e.k} style={{ fontWeight: 800, background: 'var(--purple-pale)', color: 'var(--purple)' }}>
-        <td>{e.t}</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right', color: s * m[chave][e.k] < 0 ? 'var(--danger)' : undefined }}>{brl(s * m[chave][e.k])}</td>)}
-        <td style={{ textAlign: 'right' }}>{brl(s * total(e.k))}</td></tr>)
+        <td>{e.t}</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right', color: s * m[chave][e.k] < 0 ? 'var(--danger)' : undefined }}>{vp(s * m[chave][e.k], m)}</td>)}
+        <td style={{ textAlign: 'right' }}>{vp(s * total(e.k))}</td></tr>)
       continue
     }
     const g = GRUPOS.find(x => x.id === e.g), contas = plano.filter(p => p.grupo === e.g)
@@ -142,8 +146,8 @@ export default function FinanceiroAno({ ano }) {
     if (!meses.some(m => doGrupo(m))) continue
     const ab = abertos.has(e.g)
     linhas.push(<tr key={'g' + e.g} onClick={() => alternar(e.g)} style={{ cursor: 'pointer', fontWeight: 700, background: 'var(--gray-50)' }}>
-      <td>{ab ? '▾ ' : '▸ '}{g.nome}</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{doGrupo(m) ? brl(doGrupo(m)) : '—'}</td>)}
-      <td style={{ textAlign: 'right' }}>{brl(soma(doGrupo))}</td></tr>)
+      <td>{ab ? '▾ ' : '▸ '}{g.nome}</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{doGrupo(m) ? vp(doGrupo(m), m) : '—'}</td>)}
+      <td style={{ textAlign: 'right' }}>{vp(soma(doGrupo))}</td></tr>)
     if (!ab) continue
     const extras = e.g === 'vo' ? [{ id: '_sem', nome: '⚠ Despesa sem classificação', s: -1 }] : e.g === 'rec' ? [{ id: '_semrec', nome: '⚠ Receita sem classificação', s: 1 }] : []
     for (const p of [...contas.map(p => ({ id: p.id, nome: p.nome, s: sinal(p.id) })), ...extras]) {
@@ -155,9 +159,9 @@ export default function FinanceiroAno({ ano }) {
           return <td key={m.mes} onClick={() => val && setDet(sel ? null : { mes: m.mes, conta: p.id })}
             title={val ? 'Ver os lançamentos e trocar a conta' : undefined}
             style={{ textAlign: 'right', fontSize: 12, cursor: val ? 'pointer' : 'default', background: sel ? 'var(--purple-pale)' : undefined, textDecoration: val ? 'underline dotted var(--gray-300)' : undefined }}>
-            {val ? brl(valorConta(m, p.id, p.s)) : '—'}</td>
+            {val ? vp(valorConta(m, p.id, p.s), m) : '—'}</td>
         })}
-        <td style={{ textAlign: 'right', fontSize: 12 }}>{brl(soma(m => valorConta(m, p.id, p.s)))}</td></tr>)
+        <td style={{ textAlign: 'right', fontSize: 12 }}>{vp(soma(m => valorConta(m, p.id, p.s)))}</td></tr>)
       if (aberto && aberto[vk][p.id]) linhas.push(<tr key={p.id + ':det'}><td colSpan={meses.length + 2} style={{ padding: 0, background: 'var(--gray-50)' }}>
         <div style={{ position: 'sticky', left: 0, width: largura ? Math.min(1100, largura) : undefined, maxWidth: '100%', padding: '6px 0' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '0 10px 4px 26px', fontSize: 12 }}>
@@ -170,8 +174,8 @@ export default function FinanceiroAno({ ano }) {
     }
   }
   const tdv = v => ({ textAlign: 'right', color: v < 0 ? 'var(--danger)' : undefined })
-  if (meses.some(m => aporte(m))) linhas.push(<tr key='aporte'><td>(+) Aportes, venda de ativo e outras entradas</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{aporte(m) ? brl(aporte(m)) : '—'}</td>)}<td style={{ textAlign: 'right' }}>{brl(soma(aporte))}</td></tr>)
-  linhas.push(<tr key='comAporte' style={{ fontWeight: 800, background: 'var(--purple-pale)', color: 'var(--purple)' }}><td title={visao === 'caixa' ? 'Caixa gerado (positivo) ou consumido (negativo) no mês, contando os aportes' : 'Lucro por competência mais o dinheiro que entrou de fora (aportes)'}>{visao === 'caixa' ? 'Caixa gerado com aportes' : 'Lucro líquido com aportes'}</td>{meses.map(m => <td key={m.mes} style={tdv(comAporte(m))}>{brl(comAporte(m))}</td>)}<td style={tdv(soma(comAporte))}>{brl(soma(comAporte))}</td></tr>)
+  if (meses.some(m => aporte(m))) linhas.push(<tr key='aporte'><td>(+) Aportes, venda de ativo e outras entradas</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{aporte(m) ? vp(aporte(m), m) : '—'}</td>)}<td style={{ textAlign: 'right' }}>{vp(soma(aporte))}</td></tr>)
+  linhas.push(<tr key='comAporte' style={{ fontWeight: 800, background: 'var(--purple-pale)', color: 'var(--purple)' }}><td title={visao === 'caixa' ? 'Caixa gerado (positivo) ou consumido (negativo) no mês, contando os aportes' : 'Lucro por competência mais o dinheiro que entrou de fora (aportes)'}>{visao === 'caixa' ? 'Caixa gerado com aportes' : 'Lucro líquido com aportes'}</td>{meses.map(m => <td key={m.mes} style={tdv(comAporte(m))}>{vp(comAporte(m), m)}</td>)}<td style={tdv(soma(comAporte))}>{vp(soma(comAporte))}</td></tr>)
   if (visao === 'caixa' && meses.some(m => varBancos(m) != null)) linhas.push(<tr key='varBancos' style={{ fontSize: 12, color: 'var(--gray-600)' }}><td title='Saldo do fim do mês menos o do mês anterior, somando as contas (Auditoria › saldos). A diferença para a linha de cima são transferências para contas sem saldo, ajustes de saldo e pagamentos que só passam pelo caixa (ex.: empréstimos).'>Variação dos saldos dos bancos (conferência)</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{varBancos(m) == null ? '—' : brl(varBancos(m))}</td>)}<td style={{ textAlign: 'right' }}>{meses.every(m => varBancos(m) != null) ? brl(soma(varBancos)) : '—'}</td></tr>)
   const totalAno = Object.fromEntries(['liq', 'cmv', 'cmo', 'mc', 'ebitda', 'll'].map(k => [k, total(k)]))
 
@@ -200,7 +204,8 @@ export default function FinanceiroAno({ ano }) {
         <b>DRE de {ano}</b>
         <button className={`btn btn-sm ${visao === 'competencia' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('competencia'); setDet(null) }}>Competência</button>
         <button className={`btn btn-sm ${visao === 'caixa' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('caixa'); setDet(null) }}>Caixa</button>
-        <span style={{ flex: 1, fontSize: 12, color: 'var(--gray-500)' }}>{carregando || 'Clique num grupo para abrir as contas e no valor de um mês para ver os lançamentos. Valores em R$.'}</span>
+        <SeletorValor modo={modo} onChange={setModo} />
+        <span style={{ flex: 1, fontSize: 12, color: 'var(--gray-500)' }}>{carregando || `Clique num grupo para abrir as contas e no valor de um mês para ver os lançamentos. ${modo === 'rs' ? 'Valores em R$.' : '% sobre o faturamento bruto do mês.'}`}</span>
         <button className="btn btn-ghost btn-sm" onClick={carregar} disabled={!!carregando}><RefreshCw size={13} className={carregando ? 'spin' : ''} /></button>
         <button className="btn btn-ghost btn-sm" onClick={exportar} disabled={!meses.length}><Download size={13} /> Excel</button>
       </div>

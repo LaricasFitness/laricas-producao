@@ -8,7 +8,7 @@ import {
 } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import FinanceiroAno from './FinanceiroAno'
-import { COMO, DescItem, OpcoesConta, ItensConta, mudarContaBling } from './DreItens'
+import { COMO, DescItem, OpcoesConta, ItensConta, mudarContaBling, useModoValor, SeletorValor, ValorPct } from './DreItens'
 import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes } from '../lib/fretes'
@@ -83,6 +83,8 @@ function TelaDRE({ d, fechado, onSalvo }) {
   const [abertos, setAbertos] = useState(new Set())
   const v = useMemo(() => montar(d, visao), [d, visao])
   const c = calcular(v, d.plano), base = c.liq || 1
+  const [modo, setModo] = useModoValor()
+  const vp = val => <ValorPct v={val} base={c.bruta} modo={modo} fmt={brl} />
   const alternar = id => setAbertos(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const linhas = []
   const linha = (id, nome, valor, sinal) => {
@@ -90,16 +92,15 @@ function TelaDRE({ d, fechado, onSalvo }) {
     linhas.push(
       <tr key={id} onClick={() => it.length && alternar(id)} style={{ cursor: it.length ? 'pointer' : 'default' }}>
         <td style={{ paddingLeft: 26 }}>{it.length ? (ab ? '▾ ' : '▸ ') : ''}{nome} {it.length > 0 && <span style={{ fontSize: 11, color: 'var(--gray-400)' }}>({it.length})</span>}</td>
-        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{valor ? brl(sinal * valor) : '—'}</td>
-        <td style={{ textAlign: 'right', color: 'var(--gray-500)' }}>{valor ? pct(valor / base) : ''}</td>
+        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{valor ? vp(sinal * valor) : '—'}</td>
       </tr>)
-    if (ab) linhas.push(<tr key={id + ':d'}><td colSpan={3} style={{ background: 'var(--gray-50)', padding: 0 }}>
+    if (ab) linhas.push(<tr key={id + ':d'}><td colSpan={2} style={{ background: 'var(--gray-50)', padding: 0 }}>
       <ItensConta itens={it} d={d} fechado={fechado} onSalvo={onSalvo} visao={visao} /></td></tr>)
   }
-  const total = (nome, valor) => linhas.push(<tr key={'t' + nome} style={{ fontWeight: 800, background: 'var(--purple-pale)', color: 'var(--purple)' }}><td>{nome}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: valor < 0 ? 'var(--danger)' : undefined }}>{brl(valor)}</td><td style={{ textAlign: 'right' }}>{pct(valor / base)}</td></tr>)
+  const total = (nome, valor) => linhas.push(<tr key={'t' + nome} style={{ fontWeight: 800, background: 'var(--purple-pale)', color: 'var(--purple)' }}><td>{nome}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: valor < 0 ? 'var(--danger)' : undefined }}>{vp(valor)}</td></tr>)
   const grupo = id => {
     const g = GRUPOS.find(x => x.id === id), contas = d.plano.filter(p => p.grupo === id)
-    linhas.push(<tr key={'g' + id}><td colSpan={3} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>{g.nome}</td></tr>)
+    linhas.push(<tr key={'g' + id}><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>{g.nome}</td></tr>)
     for (const p of contas) if (v[p.id]) linha(p.id, nomeNaVisao(p, visao), v[p.id].valor, p.id === 'fin.desp' ? -1 : g.sinal)
   }
   grupo('rec'); if (v._semrec) linha('_semrec', '⚠ Receita sem classificação', v._semrec.valor, 1)
@@ -108,9 +109,9 @@ function TelaDRE({ d, fechado, onSalvo }) {
   grupo('vm'); grupo('vo'); if (v._sem) linha('_sem', '⚠ Despesa sem classificação', v._sem.valor, -1); total('Margem de contribuição líquida', c.mcl)
   grupo('fo'); grupo('fa'); grupo('fm'); grupo('fc'); total('Total de despesas fixas', -c.fixas)
   total('EBITDA', c.ebitda); grupo('fin'); grupo('inv'); total('Lucro líquido', c.ll)
-  if (visao === 'competencia' && v._socaixa) { linhas.push(<tr key="gsc"><td colSpan={3} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Pagos no Bling, fora da competência</td></tr>); linha('_socaixa', 'Compras de estoque (CMV vem do fechamento) e mídia paga (vem da planilha da agência)', v._socaixa.valor, -1) }
-  if (visao === 'competencia' && v._rateado) { linhas.push(<tr key="grt"><td colSpan={3} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Rateados (entram pelas parcelas)</td></tr>); linha('_rateado', 'Contas do Bling divididas em parcelas mensais', v._rateado.valor, -1) }
-  if (visao === 'caixa') { linhas.push(<tr key="gfo"><td colSpan={3} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Fora do resultado</td></tr>); for (const p of d.plano.filter(p => p.grupo === 'fora')) if (v[p.id]) linha(p.id, p.nome, v[p.id].valor, 1) }
+  if (visao === 'competencia' && v._socaixa) { linhas.push(<tr key="gsc"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Pagos no Bling, fora da competência</td></tr>); linha('_socaixa', 'Compras de estoque (CMV vem do fechamento) e mídia paga (vem da planilha da agência)', v._socaixa.valor, -1) }
+  if (visao === 'competencia' && v._rateado) { linhas.push(<tr key="grt"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Rateados (entram pelas parcelas)</td></tr>); linha('_rateado', 'Contas do Bling divididas em parcelas mensais', v._rateado.valor, -1) }
+  if (visao === 'caixa') { linhas.push(<tr key="gfo"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Fora do resultado</td></tr>); for (const p of d.plano.filter(p => p.grupo === 'fora')) if (v[p.id]) linha(p.id, p.nome, v[p.id].valor, 1) }
   const pe = c.mcl > 0 ? c.fixas / (c.mcl / base) : NaN
   const K = [
     ['Faturamento líquido', brl(c.liq), 'bruto ' + brl(c.bruta)],
@@ -139,11 +140,12 @@ function TelaDRE({ d, fechado, onSalvo }) {
         <div style={{ display: 'flex', gap: 6, padding: 10, borderBottom: '1px solid var(--gray-100)', flexWrap: 'wrap', alignItems: 'center' }}>
           <button className={`btn btn-sm ${visao === 'competencia' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('competencia'); setAbertos(new Set()) }}>Competência</button>
           <button className={`btn btn-sm ${visao === 'caixa' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('caixa'); setAbertos(new Set()) }}>Caixa</button>
+          <SeletorValor modo={modo} onChange={setModo} />
           <span style={{ fontSize: 12, color: 'var(--gray-500)', flex: 1 }}>Clique numa linha para ver os lançamentos que a somam e trocar a conta de qualquer um deles.</span>
           <button className="btn btn-ghost btn-sm" onClick={exportar}><Download size={13} /> Excel</button>
         </div>
         {visao === 'competencia' && pelaPlanilha(d) && <div className="alert-banner" style={{ margin: 10 }}>Competência deste mês = DRE gerencial da planilha ({d.comp.extras.planilha.origem}), linha a linha. Nada do sistema entra junto: receitas, contas a pagar e CMV deste mês ficam só como consulta.{(d.comp.extras.planilha.ajustes || []).map((x, i) => <div key={i} style={{ marginTop: 4 }}><b>Diferença para a planilha:</b> linha {x.linha}, {brl(+x.valor)} fora deste mês. {x.descricao}</div>)}</div>}
-        <div className="tbl-wrap"><table><thead><tr><th>Linha</th><th style={{ textAlign: 'right' }}>Valor</th><th style={{ textAlign: 'right' }}>% fat. líq.</th></tr></thead><tbody>{linhas}</tbody></table></div>
+        <div className="tbl-wrap"><table><thead><tr><th>Linha</th><th style={{ textAlign: 'right' }}>{modo === 'rs' ? 'Valor' : modo === 'pct' ? '% do fat. bruto' : 'Valor e % do fat. bruto'}</th></tr></thead><tbody>{linhas}</tbody></table></div>
       </div>
       <div style={{ display: 'grid', gap: 10 }}>
         {K.map(([r, val, f]) => <div key={r} className="card card-pad"><div style={{ fontSize: 12, color: 'var(--gray-500)' }}>{r}</div><div style={{ fontSize: 20, fontWeight: 800 }}>{val}</div><div style={{ fontSize: 11, color: 'var(--gray-500)' }}>{f}</div></div>)}

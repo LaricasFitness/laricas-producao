@@ -101,3 +101,25 @@ export function ItensConta({ itens, d, fechado, onSalvo, visao = 'competencia', 
     </tr>))}
   </tbody></table>
 }
+
+// ── R$ / % do faturamento / os dois ───────────────────────────────────────────
+// Mesma escolha na DRE do mês e na do ano (fica gravada no navegador). % sobre o faturamento bruto do mês.
+export const MODOS_VALOR = [['rs', 'R$'], ['pct', '% faturamento'], ['ambos', 'R$ e %']]
+const CHAVE_MODO = 'dre_modo_valor'
+export function useModoValor() {
+  const [modo, setModo] = useState(() => { try { return localStorage.getItem(CHAVE_MODO) || 'rs' } catch { return 'rs' } })
+  return [modo, m => { try { localStorage.setItem(CHAVE_MODO, m) } catch { /* sem localStorage */ } setModo(m) }]
+}
+export function SeletorValor({ modo, onChange }) {
+  return <div style={{ display: 'inline-flex', border: '1px solid var(--gray-200)', borderRadius: 8, overflow: 'hidden' }} role="group" aria-label="Mostrar valores em">
+    {MODOS_VALOR.map(([id, nome]) => <button key={id} type="button" className={`btn btn-sm ${modo === id ? 'btn-primary' : 'btn-ghost'}`}
+      style={{ borderRadius: 0, border: 'none' }} aria-pressed={modo === id} onClick={() => onChange(id)}>{nome}</button>)}
+  </div>
+}
+const pctTxt = (v, base) => base && isFinite(v / base) ? (v / base * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '—'
+// v: valor já com o sinal de exibição; base: faturamento bruto do período
+export function ValorPct({ v, base, modo, fmt }) {
+  if (modo === 'pct') return pctTxt(v, base)
+  if (modo === 'rs') return fmt(v)
+  return <>{fmt(v)}<div style={{ fontSize: 10, fontWeight: 400, opacity: 0.7 }}>{pctTxt(v, base)}</div></>
+}
