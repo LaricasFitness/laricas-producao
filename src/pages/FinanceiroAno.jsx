@@ -2,9 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { RefreshCw, Download } from 'lucide-react'
 import { GRUPOS, carregarMes, montar, calcular } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
+import { ItensConta } from './DreItens'
 
 // Financeiro › DRE › Ano: a DRE de cada mês do ano lado a lado (competência ou caixa), e a conferência do caixa
 // com o Bling de hoje, lançamento por lançamento (o que falta, o que sobra e o que mudou de valor).
+// Clique no valor de uma conta num mês: abre os lançamentos que o somam, e a conta de cada um muda ali mesmo.
 
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })
 const brl = v => (v < 0 ? '−' : '') + fmt(Math.abs(v))
@@ -37,22 +39,37 @@ export default function FinanceiroAno({ ano }) {
   const [abertos, setAbertos] = useState(new Set())
   const [conf, setConf] = useState({})           // mes → resultado da conferência com o Bling
   const [conferindo, setConferindo] = useState('')
+  const [det, setDet] = useState(null)           // { mes, conta } aberto na tabela
   const lista = useMemo(() => {
     const hoje = new Date().toISOString().slice(0, 7)
     return MESES.map((_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).filter(m => m <= hoje)
   }, [ano])
 
+  const carregarUm = async mes => {
+    const d = await carregarMes(mes, { semProvisorio: true })
+    const vc = montar(d, 'competencia'), vx = montar(d, 'caixa')
+    return { mes, d, vc, vx, comp: calcular(vc, d.plano), cx: calcular(vx, d.plano) }
+  }
+  // depois de trocar a conta de um lançamento: as regras valem para todos os meses, então recarrega o ano todo
+  // (sem esvaziar a tabela), começando pelo mês aberto
+  async function recarregar(mes) {
+    try {
+      const um = await carregarUm(mes)
+      setMeses(ms => ms.map(m => m.mes === mes ? um : m))
+      const resto = lista.filter(m => m !== mes)
+      for (let i = 0; i < resto.length; i += 3) {
+        const parte = await Promise.all(resto.slice(i, i + 3).map(carregarUm))
+        setMeses(ms => ms.map(m => parte.find(o => o.mes === m.mes) || m))
+      }
+    } catch (e) { setErro(e.message || String(e)) }
+  }
   async function carregar() {
     setErro(''); setMeses([])
     const out = []
     try {
       for (let i = 0; i < lista.length; i += 3) {
         setCarregando(`Carregando ${i + 1}–${Math.min(i + 3, lista.length)} de ${lista.length} meses…`)
-        const parte = await Promise.all(lista.slice(i, i + 3).map(async mes => {
-          const d = await carregarMes(mes, { semProvisorio: true })
-          const vc = montar(d, 'competencia'), vx = montar(d, 'caixa')
-          return { mes, d, vc, vx, comp: calcular(vc, d.plano), cx: calcular(vx, d.plano) }
-        }))
+        const parte = await Promise.all(lista.slice(i, i + 3).map(carregarUm))
         out.push(...parte); setMeses([...out])
       }
     } catch (e) { setErro(e.message || String(e)) }
@@ -121,11 +138,29 @@ export default function FinanceiroAno({ ano }) {
     linhas.push(<tr key={'g' + e.g} onClick={() => alternar(e.g)} style={{ cursor: 'pointer', fontWeight: 700, background: 'var(--gray-50)' }}>
       <td>{ab ? '▾ ' : '▸ '}{g.nome}</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{doGrupo(m) ? brl(doGrupo(m)) : '—'}</td>)}
       <td style={{ textAlign: 'right' }}>{brl(soma(doGrupo))}</td></tr>)
-    if (ab) for (const p of contas) {
+    if (!ab) continue
+    const extras = e.g === 'vo' ? [{ id: '_sem', nome: '⚠ Despesa sem classificação', s: -1 }] : e.g === 'rec' ? [{ id: '_semrec', nome: '⚠ Receita sem classificação', s: 1 }] : []
+    for (const p of [...contas.map(p => ({ id: p.id, nome: p.nome, s: sinal(p.id) })), ...extras]) {
       if (!meses.some(m => valorConta(m, p.id, 1))) continue
-      linhas.push(<tr key={p.id}><td style={{ paddingLeft: 26, fontSize: 12 }}>{p.nome}</td>
-        {meses.map(m => <td key={m.mes} style={{ textAlign: 'right', fontSize: 12 }}>{valorConta(m, p.id, 1) ? brl(valorConta(m, p.id, sinal(p.id))) : '—'}</td>)}
-        <td style={{ textAlign: 'right', fontSize: 12 }}>{brl(soma(m => valorConta(m, p.id, sinal(p.id))))}</td></tr>)
+      const aberto = det && det.conta === p.id ? meses.find(m => m.mes === det.mes) : null
+      linhas.push(<tr key={p.id}><td style={{ paddingLeft: 26, fontSize: 12, color: p.id.startsWith('_') ? 'var(--danger)' : undefined }}>{p.nome}</td>
+        {meses.map(m => {
+          const val = valorConta(m, p.id, 1), sel = aberto?.mes === m.mes
+          return <td key={m.mes} onClick={() => val && setDet(sel ? null : { mes: m.mes, conta: p.id })}
+            title={val ? 'Ver os lançamentos e trocar a conta' : undefined}
+            style={{ textAlign: 'right', fontSize: 12, cursor: val ? 'pointer' : 'default', background: sel ? 'var(--purple-pale)' : undefined, textDecoration: val ? 'underline dotted var(--gray-300)' : undefined }}>
+            {val ? brl(valorConta(m, p.id, p.s)) : '—'}</td>
+        })}
+        <td style={{ textAlign: 'right', fontSize: 12 }}>{brl(soma(m => valorConta(m, p.id, p.s)))}</td></tr>)
+      if (aberto && aberto[vk][p.id]) linhas.push(<tr key={p.id + ':det'}><td colSpan={meses.length + 2} style={{ padding: 0, background: 'var(--gray-50)' }}>
+        <div style={{ position: 'sticky', left: 0, maxWidth: 'min(1100px, calc(100vw - 60px))', padding: '6px 0' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '0 10px 4px 26px', fontSize: 12 }}>
+            <b>{p.nome} · {MESES[+aberto.mes.slice(5) - 1]}/{ano}</b>
+            <span style={{ color: 'var(--gray-500)' }}>{aberto[vk][p.id].itens.length} lançamento(s){aberto.d.comp?.fechado_em ? ' · mês fechado' : ''}</span>
+            <span style={{ flex: 1 }} /><button className="btn btn-ghost btn-sm" onClick={() => setDet(null)}>Fechar</button>
+          </div>
+          <ItensConta itens={aberto[vk][p.id].itens} d={aberto.d} visao={visao} recuo={26} fechado={!!aberto.d.comp?.fechado_em} onSalvo={() => recarregar(aberto.mes)} />
+        </div></td></tr>)
     }
   }
   const tdv = v => ({ textAlign: 'right', color: v < 0 ? 'var(--danger)' : undefined })
@@ -157,9 +192,9 @@ export default function FinanceiroAno({ ano }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="card card-pad" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>DRE de {ano}</b>
-        <button className={`btn btn-sm ${visao === 'competencia' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setVisao('competencia')}>Competência</button>
-        <button className={`btn btn-sm ${visao === 'caixa' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setVisao('caixa')}>Caixa</button>
-        <span style={{ flex: 1, fontSize: 12, color: 'var(--gray-500)' }}>{carregando || 'Clique num grupo para abrir as contas. Valores em R$.'}</span>
+        <button className={`btn btn-sm ${visao === 'competencia' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('competencia'); setDet(null) }}>Competência</button>
+        <button className={`btn btn-sm ${visao === 'caixa' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('caixa'); setDet(null) }}>Caixa</button>
+        <span style={{ flex: 1, fontSize: 12, color: 'var(--gray-500)' }}>{carregando || 'Clique num grupo para abrir as contas e no valor de um mês para ver os lançamentos. Valores em R$.'}</span>
         <button className="btn btn-ghost btn-sm" onClick={carregar} disabled={!!carregando}><RefreshCw size={13} className={carregando ? 'spin' : ''} /></button>
         <button className="btn btn-ghost btn-sm" onClick={exportar} disabled={!meses.length}><Download size={13} /> Excel</button>
       </div>

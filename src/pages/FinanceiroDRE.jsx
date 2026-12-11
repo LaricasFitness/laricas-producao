@@ -8,6 +8,7 @@ import {
 } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import FinanceiroAno from './FinanceiroAno'
+import { COMO, DescItem, OpcoesConta, ItensConta, mudarContaBling } from './DreItens'
 import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes } from '../lib/fretes'
@@ -24,7 +25,6 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const rotuloMes = m => `${MESES[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`
 const usuario = () => { try { return JSON.parse(sessionStorage.getItem('usuario')) || {} } catch { return {} } }
 const ehAdmin = () => usuario().perfil === 'admin'
-const COMO = { manual: ['à mão', 'warning'], fornecedor: ['regra do fornecedor', 'purple'], categoria: ['regra da categoria', 'neutral'] }
 const erroMsg = e => /does not exist|schema cache|42P01/i.test(e?.message || '') ? 'Aplique o dre_laricas.sql no Supabase.' : (e?.message || String(e))
 
 const ABAS = [['passos', '✅ Passo a passo'], ['dre', '📋 DRE'], ['ano', '📅 Ano'], ['auditoria', '🔎 Auditoria'], ['lanc', '🧾 Lançamentos'], ['receitas', '💰 Receitas'], ['manuais', '✍️ Manuais'], ['plano', '🗂️ Plano e regras']]
@@ -60,7 +60,7 @@ export default function FinanceiroDRE() {
       {erro && <div className="alert-banner danger">{erro}</div>}
       {/* key por mês: ao trocar o mês, cada aba recomeça com os dados do mês novo (sem levar o que estava digitado) */}
       {!d || d.mes !== mes ? (loading && <div className="loading"><RefreshCw size={14} className="spin" /></div>) : <Fragment key={d.mes}>
-        {aba === 'dre' && <TelaDRE d={d} />}
+        {aba === 'dre' && <TelaDRE d={d} fechado={fechado} onSalvo={load} />}
         {aba === 'auditoria' && <TelaAuditoria d={d} fechado={fechado} onSalvo={load} />}
         {aba === 'lanc' && <TelaLancamentos d={d} fechado={fechado} onSalvo={load} />}
         {aba === 'receitas' && <TelaReceitas d={d} fechado={fechado} onSalvo={load} />}
@@ -73,33 +73,12 @@ export default function FinanceiroDRE() {
   )
 }
 
-// Descrição de um item (DRE, auditoria)
-function DescItem({ x, visao }) {
-  if (x.tipo === 'receita') return <>{x.r.canal} <span className="pill neutral">{x.parte}</span></>
-  if (x.tipo === 'receitaLiq') return <>{x.r.canal}: bruto {brl(+x.r.bruto)} − descontos {brl(+x.r.descontos)} − comissão {brl(+x.r.comissao)}</>
-  if (x.tipo === 'cmv') return <>Fechamento de estoque: {x.c.nome} {x.c.ef_origem === 'calculado' && <span className="pill warning">estoque final calculado</span>}{x.c.ef_origem === 'producao' && <span className="pill warning">pela produção</span>}</>
-  if (x.tipo === 'envio') return <>{fmt(x.pedidos, 0)} pedidos × R$ {fmt(x.valor / x.pedidos)} por pedido</>
-  if (x.tipo === 'sacola') return <>Ativação: {fmt(x.pedidos, 0)} vendas × 1 sacola de R$ {fmt(x.unit)}</>
-  if (x.tipo === 'manual') return <>Manual: {x.m.descricao}</>
-  if (x.tipo === 'frete') return <>Fretes {ORIGENS_FRETE[x.f.origem]}: {x.f.envios} lançamento(s) pela data do envio <span style={{ color: 'var(--gray-500)' }}>({x.f.docs.join(', ')})</span></>
-  if (x.tipo === 'estorno') return <>Reembolso recebido: {dt(x.l.data)} · <b>{x.l.nome}</b> · {x.l.historico || x.l.categoria} <span className="pill neutral">reduz a despesa</span></>
-  if (x.tipo === 'rateio') return <>Rateio: {x.r.descricao} <span className="pill neutral">parcela {x.parcela}/{x.r.parcelas}</span></>
-  if (x.tipo === 'cmvmkt') return <>Produtos sem venda: {x.g.nome} ({x.g.pedidos} pedido(s), custo da ficha)</>
-  const l = x.l
-  return <>
-    <span style={{ color: 'var(--gray-500)' }}>{x.tipo === 'pagar' ? `comp. ${dt(l.competencia)} · venc. ${dt(l.vencimento)}` : `${dt(l.data)} · ${l.banco}`}</span> · <b>{l.nome || '—'}</b>
-    {(l.observacoes || l.historico) && <span style={{ color: 'var(--gray-500)' }}> · {l.observacoes || l.historico}</span>}
-    <span style={{ color: 'var(--gray-400)' }}> · {l.categoria || 'sem categoria'}</span>
-    {x.c?.como && <span className={`pill ${COMO[x.c.como][1]}`} style={{ marginLeft: 4 }}>{COMO[x.c.como][0]}</span>}
-  </>
-}
-
 // No caixa o CMV é o que foi pago aos fornecedores no mês (o plano de contas descreve a competência:
 // "fechamento de estoque", "R$ por pedido")
 const nomeNaVisao = (p, visao) => visao === 'caixa' && p.grupo === 'cmv' ? p.nome.replace(/\s*\([^)]*\)\s*$/, '') + ' (compras pagas)' : p.nome
 
 // ── DRE ───────────────────────────────────────────────────────────────────────
-function TelaDRE({ d }) {
+function TelaDRE({ d, fechado, onSalvo }) {
   const [visao, setVisao] = useState('competencia')
   const [abertos, setAbertos] = useState(new Set())
   const v = useMemo(() => montar(d, visao), [d, visao])
@@ -115,9 +94,7 @@ function TelaDRE({ d }) {
         <td style={{ textAlign: 'right', color: 'var(--gray-500)' }}>{valor ? pct(valor / base) : ''}</td>
       </tr>)
     if (ab) linhas.push(<tr key={id + ':d'}><td colSpan={3} style={{ background: 'var(--gray-50)', padding: 0 }}>
-      <table style={{ width: '100%', fontSize: 12 }}><tbody>{it.slice().sort((a, b) => b.valor - a.valor).map((x, i) => (
-        <tr key={i}><td style={{ padding: '4px 10px 4px 34px' }}><DescItem x={x} visao={visao} /></td><td style={{ textAlign: 'right', padding: '4px 10px', whiteSpace: 'nowrap' }}>{brl(x.valor)}</td></tr>))}
-      </tbody></table></td></tr>)
+      <ItensConta itens={it} d={d} fechado={fechado} onSalvo={onSalvo} visao={visao} /></td></tr>)
   }
   const total = (nome, valor) => linhas.push(<tr key={'t' + nome} style={{ fontWeight: 800, background: 'var(--purple-pale)', color: 'var(--purple)' }}><td>{nome}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: valor < 0 ? 'var(--danger)' : undefined }}>{brl(valor)}</td><td style={{ textAlign: 'right' }}>{pct(valor / base)}</td></tr>)
   const grupo = id => {
@@ -162,7 +139,7 @@ function TelaDRE({ d }) {
         <div style={{ display: 'flex', gap: 6, padding: 10, borderBottom: '1px solid var(--gray-100)', flexWrap: 'wrap', alignItems: 'center' }}>
           <button className={`btn btn-sm ${visao === 'competencia' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('competencia'); setAbertos(new Set()) }}>Competência</button>
           <button className={`btn btn-sm ${visao === 'caixa' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setVisao('caixa'); setAbertos(new Set()) }}>Caixa</button>
-          <span style={{ fontSize: 12, color: 'var(--gray-500)', flex: 1 }}>Clique numa linha para ver os lançamentos que a somam.</span>
+          <span style={{ fontSize: 12, color: 'var(--gray-500)', flex: 1 }}>Clique numa linha para ver os lançamentos que a somam e trocar a conta de qualquer um deles.</span>
           <button className="btn btn-ghost btn-sm" onClick={exportar}><Download size={13} /> Excel</button>
         </div>
         <div className="tbl-wrap"><table><thead><tr><th>Linha</th><th style={{ textAlign: 'right' }}>Valor</th><th style={{ textAlign: 'right' }}>% fat. líq.</th></tr></thead><tbody>{linhas}</tbody></table></div>
@@ -433,9 +410,6 @@ function TelaAuditoria({ d, fechado, onSalvo }) {
 }
 
 // ── Lançamentos do Bling, com a classificação de cada um ─────────────────────
-function OpcoesConta({ plano }) {
-  return GRUPOS.map(g => <optgroup key={g.id} label={g.nome}>{plano.filter(p => p.grupo === g.id && p.ativo !== false).map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</optgroup>)
-}
 function TelaLancamentos({ d, fechado, onSalvo }) {
   const [origem, setOrigem] = useState('pagar')
   const [busca, setBusca] = useState('')
@@ -447,8 +421,7 @@ function TelaLancamentos({ d, fechado, onSalvo }) {
   })
   async function mudar(l, conta) {
     try {
-      if (!conta) { const { error } = await supabase.from('dre_classificacao').delete().eq('origem', origem).eq('id_bling', String(l.id_bling)); if (error) throw error }
-      else { const { error } = await supabase.from('dre_classificacao').upsert({ origem, id_bling: String(l.id_bling), conta, por: usuario().nome || null, em: new Date().toISOString() }, { onConflict: 'origem,id_bling' }); if (error) throw error }
+      await mudarContaBling(l, origem, conta, d, { perguntarRegra: false })
       onSalvo()
     } catch (e) { alert(erroMsg(e)) }
   }
