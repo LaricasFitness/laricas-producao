@@ -509,7 +509,8 @@ function TelaReceitas({ d, fechado, onSalvo }) {
       const bl = await r.json().catch(() => ({}))
       const nomeCanal = c => ({ 'iFood': `iFood ${c.unidade}`, '99 Food': `99 Food ${c.unidade}`, 'Anota.AI': `Anota.AI ${c.unidade}`, 'Clube': 'Clube de assinatura' }[c.canal] || c.canal).trim()
       let n = 0
-      setLinhas(ls => ls.map(row => {
+      // calcula aqui (e não dentro do setLinhas) para a contagem da mensagem sair certa
+      const novas = linhas.map(row => {
         const c = (canais || []).find(x => nomeCanal(x) === row.canal)
         // Revenda soma a loja "Laricas Experience - Pago" (revenda paga por boleto, sem NF)
         const lojas = (bl.lojas || []).filter(l => (row.canal === 'Revenda' ? /^revenda|laricas experience/i : new RegExp(`^${row.canal === 'Venda direta' ? 'venda direta' : row.canal}`, 'i')).test(l.nome))
@@ -536,7 +537,8 @@ function TelaReceitas({ d, fechado, onSalvo }) {
         if (c) { n++; return { ...row, pedidos: num(row.pedidos) || nVendas || '', bruto: +c.vendas || '', descontos: +c.promocoes || '', comissao: ((+c.taxas || 0) + (+c.servicos || 0) - (+c.ajustes || 0)) || '' } }
         if (loja && ['Revenda', 'Venda direta'].includes(row.canal)) { n++; return { ...row, bruto: Math.round(loja.bruto * 100) / 100, descontos: Math.round(loja.desc * 100) / 100 || '' } }
         return row
-      }))
+      })
+      setLinhas(novas)
       if (r.ok) { setPedBling(bl.pedidos); setPorLoja((bl.lojas || []).map(({ ids, ...l }) => l)) }   // ids dos pedidos não vão para o banco
       setMsg({ tipo: r.ok ? 'ok' : 'warning', txt: `${n} canal(is) preenchido(s) com o que estava vazio.${r.ok ? ` Bling: ${bl.pedidos} pedidos atendidos/em aberto (sem a loja "nenhuma").` : ' Não consegui ler os pedidos do Bling: ' + (bl.erro || r.status)} Confira e salve.` })
     } catch (e) { setMsg({ tipo: 'danger', txt: erroMsg(e) }) }
