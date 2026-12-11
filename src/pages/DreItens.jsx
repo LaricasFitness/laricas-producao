@@ -116,7 +116,7 @@ export function SeletorValor({ modo, onChange }) {
       style={{ borderRadius: 0, border: 'none' }} aria-pressed={modo === id} onClick={() => onChange(id)}>{nome}</button>)}
   </div>
 }
-const pctTxt = (v, base) => base && isFinite(v / base) ? (v / base * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '—'
+const pctTxt = (v, base) => base && isFinite(v / base) ? (v < 0 ? '−' : '') + Math.abs(v / base * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '—'
 // v: valor já com o sinal de exibição; base: faturamento bruto do período
 export function ValorPct({ v, base, modo, fmt }) {
   if (modo === 'pct') return pctTxt(v, base)
