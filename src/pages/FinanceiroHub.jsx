@@ -720,7 +720,7 @@ const doForm = f => ({
 
 // Taxas do Mercado Pago das vendas que não são Balcão nem Ativação (Pix do site, links de pagamento): vão para a
 // DRE de competência pelo mês da venda, como "Cartão e meios de pagamento" (dre_manuais, um lançamento por mês,
-// refeito a cada importação). As de Balcão e Ativação já ficam na comissão desses canais; as do Mercado Livre,
+// refeito a cada importação, só quando a Ativação ou o Balcão do mesmo arquivo é salvo na fila; fechar a fila não grava nada). As de Balcão e Ativação já ficam na comissão desses canais; as do Mercado Livre,
 // na comissão do Mercado Livre (planilha do ML). A fatura do Mercado Pago (cobrança) fica só no caixa.
 const DESC_TAXAS_MP = 'Mercado Pago: taxas do Pix do site e links (relatório de vendas)'
 async function gravarTaxasMercadoPago(taxasFora) {
@@ -794,16 +794,24 @@ function FaturamentoPlataformas({ onMudou }) {
   }
 
   // Mercado Pago (relatório .csv ou planilha de Vendas .xlsx): Ativação e Balcão por mês da compra → fila;
-  // taxas do Pix do site e links → DRE. (A API do Mercado Pago foi testada em dez/26 e deixava vendas de fora.)
+  // taxas do Pix do site e links → DRE quando um canal do mesmo mês é salvo na fila (fechar sem salvar não grava nada).
+  // Mês só com taxas (sem Ativação nem Balcão): pergunta antes de lançar. (A API do Mercado Pago foi testada em dez/26
+  // e deixava vendas de fora.)
   async function filaMercadoPago({ meses, fora, taxasFora }, origemNome) {
-    if (!meses.length) throw new Error('Nenhuma venda das lojas Ativação ou Loja.')
     const txtFora = Object.entries(fora).map(([k, v]) => `${k}: R$ ${fmt(v)}`).join('; ')
-    const taxasTxt = await gravarTaxasMercadoPago(taxasFora)
+    const soTaxas = Object.entries(taxasFora || {}).filter(([m, v]) => v && !meses.some(e => e.mes === m))
+    for (const [m, v] of soTaxas) {
+      if (!window.confirm(`${rotuloMes(m)}: R$ ${fmt(v)} de taxas do Mercado Pago (Pix do site e links), sem vendas de Ativação ou Balcão no arquivo.\n\nLançar na DRE (Cartão e meios de pagamento), trocando o lançamento atual dessas taxas?`)) continue
+      const t = await gravarTaxasMercadoPago({ [m]: v })
+      setMsg({ tipo: 'ok', txt: t[m] })
+    }
+    if (!meses.length) { if (!soTaxas.length) throw new Error('Nenhuma venda das lojas Ativação ou Loja.'); return }
     setFila(q => [...q, ...meses.map(e => naFila({
       ...paraForm(e), origem: 'planilha', arquivo: origemNome,
+      taxasMP: taxasFora?.[e.mes] ? { mes: e.mes, valor: taxasFora[e.mes] } : null,
       aviso: `${e.pedidos} venda(s) de ${rotuloMes(e.mes)} no Mercado Pago (as taxas delas já entram na comissão deste canal).`
         + (txtFora ? ` Fora da DRE (já vêm de outras fontes): ${txtFora}.` : '')
-        + (taxasTxt[e.mes] ? ` ${taxasTxt[e.mes]}` : ''),
+        + (taxasFora?.[e.mes] ? ` Ao salvar, as taxas do Pix do site e links de ${rotuloMes(e.mes)} (R$ ${fmt(taxasFora[e.mes])}) entram na DRE (Cartão e meios de pagamento), trocando o lançamento atual. Fechar sem salvar não muda nada.` : ''),
     }))])
   }
 
@@ -1033,8 +1041,13 @@ function ModalCanal({ inicial, restantes, todas, fechados, onFechar, onSalvou })
       if (orig && (orig.mes !== linha.mes || orig.canal !== linha.canal || orig.unidade !== linha.unidade))
         await supabase.from('dre_canal_competencia').delete().eq('id', f.id)
     }
+    if (error) { setSalvando(false); return setErro(semTabela(error) ? AVISO_SQL_3 : error.message) }
+    // taxas do Pix do site e links do mesmo arquivo do Mercado Pago: só entram na DRE quando o canal é salvo
+    if (f.taxasMP) {
+      const t = await gravarTaxasMercadoPago({ [f.taxasMP.mes]: f.taxasMP.valor })
+      if (/Não consegui/.test(t[f.taxasMP.mes] || '')) window.alert(t[f.taxasMP.mes])
+    }
     setSalvando(false)
-    if (error) return setErro(semTabela(error) ? AVISO_SQL_3 : error.message)
     onSalvou(f.mes)
   }
 
