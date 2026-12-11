@@ -13,6 +13,8 @@ import { calcularCMVMes, custoPorSku } from './cmv'
 // Auditoria: ponte competência → caixa linha a linha, e o caixa conferido com os saldos dos bancos (dre_saldos).
 // Rateios (dre_rateios): despesa dividida em parcelas mensais. Produto que saiu sem venda (lojas de marketing do
 // Bling e Shopify com voucher, só a parte que o voucher pagou) sai do CMV pelo custo da ficha e entra no marketing (dre_mes.extras.cmv_marketing).
+// Mês pela planilha (dre_mes.extras.planilha, jan–set/2026): a competência é a DRE gerencial que já foi apresentada, linha a
+// linha da planilha em cada conta, e nada do sistema entra junto (sem risco de contar duas vezes). O caixa continua do extrato.
 
 // Blocos fixos da DRE, na ordem. sinal: +1 soma no resultado, −1 subtrai
 export const GRUPOS = [
@@ -41,6 +43,8 @@ export const CANAIS = [
 ]
 
 export const ultimoDia = m => `${m}-${String(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate()).padStart(2, '0')}`
+// Competência do mês vem da DRE gerencial da planilha (só ela)
+export const pelaPlanilha = d => !!d?.comp?.extras?.planilha?.linhas?.length
 export const mesAnterior = m => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 
 async function buscarTudo(montar) {
@@ -74,7 +78,8 @@ export async function carregarMes(mes, { semProvisorio = false } = {}) {
   try { fretes = await buscarTudo(() => supabase.from('dre_fretes').select('origem, data, valor, documento').eq('mes', mes).order('data')) } catch { /* dre_laricas_3.sql não aplicado */ }
   // CMV: fechado (congelado) ou, no mês aberto, o provisório calculado agora
   let cmv = fech, cmvProvisorio = false
-  if (!cmv.length && semProvisorio) cmvProvisorio = true
+  const daPlanilha = !!dreMes.find(r => r.visao === 'competencia')?.extras?.planilha?.linhas?.length
+  if (!cmv.length && (semProvisorio || daPlanilha)) cmvProvisorio = !daPlanilha
   else if (!cmv.length) {
     try { cmv = (await calcularCMVMes(mes)).linhas || []; cmvProvisorio = true } catch { cmv = [] }
   }
@@ -197,7 +202,10 @@ export const ehRevenda = c => c?.categoria === CATEGORIA_REVENDA
 export function montar(d, visao) {
   const planoDe = Object.fromEntries(d.plano.map(p => [p.id, p]))
   const v = {}, add = (k, valor, item) => { (v[k] ||= { valor: 0, itens: [] }); v[k].valor += valor; v[k].itens.push({ ...item, valor }) }
-  if (visao === 'competencia') {
+  if (visao === 'competencia' && pelaPlanilha(d)) {
+    const pl = d.comp.extras.planilha
+    for (const x of pl.linhas) if (+x.valor) add(planoDe[x.conta] ? x.conta : '_sem', +x.valor, { tipo: 'planilha', p: x, origem: pl.origem })
+  } else if (visao === 'competencia') {
     for (const r of d.receitas) {
       if (+r.bruto) add(r.conta, +r.bruto, { tipo: 'receita', r, parte: 'bruto' })
       if (+r.descontos) add('ded.desc', +r.descontos, { tipo: 'receita', r, parte: 'descontos' })
@@ -297,7 +305,8 @@ export function ponte(d) {
   const recebedores = outrasRec.length ? [...RECEBEDORES, ['Outras receitas', outrasRec]] : RECEBEDORES
   for (const [nome, recs] of recebedores) {
     // competência: bruto − desconto − comissão das receitas desses canais
-    const comp = d.receitas.filter(r => recs.includes(r.conta)).map(r => ({ tipo: 'receitaLiq', r, valor: +r.bruto - +r.descontos - +r.comissao, ef: +r.bruto - +r.descontos - +r.comissao }))
+    const comp = pelaPlanilha(d) ? doComp(recs)
+      : d.receitas.filter(r => recs.includes(r.conta)).map(r => ({ tipo: 'receitaLiq', r, valor: +r.bruto - +r.descontos - +r.comissao, ef: +r.bruto - +r.descontos - +r.comissao }))
     recs.forEach(k => usadas.add(k))
     const cx = doCaixa(recs)
     if (comp.length || cx.length) L('rec:' + recs[0], nome, comp, cx, recs.includes('rec.lic')

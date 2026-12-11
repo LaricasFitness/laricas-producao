@@ -4,7 +4,7 @@ import { RefreshCw, Save, Lock, LockOpen, Plus, Trash2, Download } from 'lucide-
 import {
   GRUPOS, NOME_GRUPO, CANAIS, carregarMes, montar, calcular, ponte, classificar, regraDe, totalPedidos, mesAnterior,
   parcelaDoMes, fimRateio, custoMarketing, TIPOS_MKT, conciliacaoCMV, ultimoDia, sinalCaixa, custoMkt,
-  PROVA_DESDE, ITENS_PROVA, prova, abertoEm, correiosAPagarEm,
+  PROVA_DESDE, ITENS_PROVA, prova, abertoEm, correiosAPagarEm, pelaPlanilha,
 } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import FinanceiroAno from './FinanceiroAno'
@@ -142,6 +142,7 @@ function TelaDRE({ d, fechado, onSalvo }) {
           <span style={{ fontSize: 12, color: 'var(--gray-500)', flex: 1 }}>Clique numa linha para ver os lançamentos que a somam e trocar a conta de qualquer um deles.</span>
           <button className="btn btn-ghost btn-sm" onClick={exportar}><Download size={13} /> Excel</button>
         </div>
+        {visao === 'competencia' && pelaPlanilha(d) && <div className="alert-banner" style={{ margin: 10 }}>Competência deste mês = DRE gerencial da planilha ({d.comp.extras.planilha.origem}), linha a linha. Nada do sistema entra junto: receitas, contas a pagar e CMV deste mês ficam só como consulta.</div>}
         <div className="tbl-wrap"><table><thead><tr><th>Linha</th><th style={{ textAlign: 'right' }}>Valor</th><th style={{ textAlign: 'right' }}>% fat. líq.</th></tr></thead><tbody>{linhas}</tbody></table></div>
       </div>
       <div style={{ display: 'grid', gap: 10 }}>
@@ -562,6 +563,7 @@ function TelaReceitas({ d, fechado, onSalvo }) {
   const inp = (i, k, w = 110) => <input className="form-input" style={{ width: w, textAlign: 'right' }} inputMode="decimal" disabled={fechado} value={linhas[i][k]} onChange={e => set(i, k, e.target.value)} />
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {pelaPlanilha(d) && <div className="alert-banner warning">Este mês está pela planilha: a DRE usa a receita da DRE gerencial, não a desta tela. O que está aqui fica só como consulta.</div>}
       <div className="card card-pad" style={{ fontSize: 13, color: 'var(--gray-600)', lineHeight: 1.6 }}>
         Receita por competência, por canal: <b>bruto</b> no faturamento, <b>descontos e promoções</b> pagos pela Laricas nas deduções,
         <b> comissão da plataforma</b> nas despesas variáveis comerciais. Os <b>pedidos</b> (de cada delivery + os do Bling) × R$ por pedido viram a embalagem de envio no CMV.

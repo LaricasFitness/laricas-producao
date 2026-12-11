@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { RefreshCw, Download } from 'lucide-react'
-import { GRUPOS, carregarMes, montar, calcular } from '../lib/dreLaricas'
+import { GRUPOS, carregarMes, montar, calcular, pelaPlanilha } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import { ItensConta } from './DreItens'
 
@@ -210,7 +210,7 @@ export default function FinanceiroAno({ ano }) {
           {MESES[+m.mes.slice(5) - 1]}{m.d.comp?.fechado_em ? ' 🔒' : ''}</th>)}<th style={{ textAlign: 'right' }}>Total</th></tr></thead>
         <tbody>
           {visao === 'competencia' && <tr><td style={{ fontSize: 11, color: 'var(--gray-500)' }}>Situação</td>{meses.map(m => <td key={m.mes} style={{ textAlign: 'right', fontSize: 10, color: 'var(--warning, #b45309)' }}>
-            {[!m.d.receitas.length && 'sem receitas', (!m.d.cmv.length || m.d.cmvProvisorio) && 'CMV não fechado'].filter(Boolean).join(' · ')}</td>)}<td /></tr>}
+            {pelaPlanilha(m.d) ? <span style={{ color: 'var(--gray-500)' }}>pela planilha</span> : [!m.d.receitas.length && 'sem receitas', (!m.d.cmv.length || m.d.cmvProvisorio) && 'CMV não fechado'].filter(Boolean).join(' · ')}</td>)}<td /></tr>}
           {linhas}
           {INDICADORES.map(([nome, f]) => <tr key={nome} style={{ fontSize: 12, color: 'var(--gray-600)' }}><td>{nome}</td>
             {meses.map(m => <td key={m.mes} style={{ textAlign: 'right' }}>{m[chave].liq ? pct(f(m[chave])) : '—'}</td>)}
@@ -218,7 +218,8 @@ export default function FinanceiroAno({ ano }) {
         </tbody>
       </table></div>}
       {visao === 'competencia' && meses.length > 0 && <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>
-        Meses sem receitas lançadas ou sem CMV fechado aparecem incompletos na competência: o caixa vale para todos os meses.</div>}
+        Meses sem receitas lançadas ou sem CMV fechado aparecem incompletos na competência: o caixa vale para todos os meses.
+        {meses.some(m => pelaPlanilha(m.d)) && <> Meses “pela planilha”: a competência é a DRE gerencial já apresentada (planilha), linha a linha, sem nada do sistema somado.</>}</div>}
 
       {meses.length > 0 && <div className="card">
         <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

@@ -21,6 +21,7 @@ export function OpcoesConta({ plano }) {
 
 // Descrição de um item (DRE, auditoria)
 export function DescItem({ x }) {
+  if (x.tipo === 'planilha') return <span style={{ fontSize: 11, color: 'var(--gray-500)' }}>muda na planilha</span>
   if (x.tipo === 'receita') return <>{x.r.canal} <span className="pill neutral">{x.parte}</span></>
   if (x.tipo === 'receitaLiq') return <>{x.r.canal}: bruto {brl(+x.r.bruto)} − descontos {brl(+x.r.descontos)} − comissão {brl(+x.r.comissao)}</>
   if (x.tipo === 'cmv') return <>Fechamento de estoque: {x.c.nome} {x.c.ef_origem === 'calculado' && <span className="pill warning">estoque final calculado</span>}{x.c.ef_origem === 'producao' && <span className="pill warning">pela produção</span>}</>
@@ -30,6 +31,7 @@ export function DescItem({ x }) {
   if (x.tipo === 'frete') return <>Fretes {ORIGENS_FRETE[x.f.origem]}: {x.f.envios} lançamento(s) pela data do envio <span style={{ color: 'var(--gray-500)' }}>({x.f.docs.join(', ')})</span></>
   if (x.tipo === 'estorno') return <>Reembolso recebido: {dt(x.l.data)} · <b>{x.l.nome}</b> · {x.l.historico || x.l.categoria} <span className="pill neutral">reduz a despesa</span></>
   if (x.tipo === 'rateio') return <>Rateio: {x.r.descricao} <span className="pill neutral">parcela {x.parcela}/{x.r.parcelas}</span></>
+  if (x.tipo === 'planilha') return <>DRE gerencial (planilha): {x.p.descricao} <span className="pill neutral">linha {x.p.linha}</span></>
   if (x.tipo === 'cmvmkt') return <>Produtos sem venda: {x.g.nome} ({x.g.pedidos} pedido(s), custo da ficha)</>
   const l = x.l
   return <>
@@ -90,7 +92,7 @@ function ContaDoItem({ x, d, fechado, onSalvo, visao }) {
 
 // Tabela dos itens de uma linha (v[conta].itens)
 export function ItensConta({ itens, d, fechado, onSalvo, visao = 'competencia', recuo = 34 }) {
-  const editavel = itens.some(x => ['pagar', 'caixa', 'estorno', 'manual', 'rateio', 'receita'].includes(x.tipo))
+  const editavel = itens.some(x => ['pagar', 'caixa', 'estorno', 'manual', 'rateio', 'receita', 'planilha'].includes(x.tipo))
   return <table style={{ width: '100%', fontSize: 12 }}><tbody>{itens.slice().sort((a, b) => b.valor - a.valor).map((x, i) => (
     <tr key={i}>
       <td style={{ padding: `4px 10px 4px ${recuo}px` }}><DescItem x={x} visao={visao} /></td>
