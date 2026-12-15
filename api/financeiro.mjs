@@ -25,6 +25,7 @@
 // POST {acao:'resumoCaixa', mes}  extrato do Bling do mês (id, data, valor, conta) para conferir o caixa do sistema.
 // POST {acao:'pagas', tipo:'pagar'|'receber', de, ate}  contas pagas no período (prova da competência).
 // POST {acao:'melhorenvio', mes}  etiquetas do mês no Melhor Envio (API, MELHORENVIO_TOKEN).
+// POST {acao:'pagarme', mes}  taxas reais do mês no Pagar.me (recebíveis) e cobranças pagas (API, PAGARME_SECRET_KEY).
 // POST {acao:'lalamove', mes}  corridas da Lalamove chamadas pelo sistema no mês (lalamove_corridas).
 //
 // Escopos do app do Bling: Caixas e Bancos, Contas a Pagar, Contas a Receber,
@@ -320,6 +321,53 @@ async function enviosMelhorEnvio(mes) {
   return { mes, envios }
 }
 
+// ───────────── Pagar.me (só leitura): taxas reais do mês ─────────────
+// Recebíveis (GET /core/v5/payables) criados no mês: fee + anticipation_fee + fraud_coverage_fee (centavos).
+// Cobranças pagas do mês (GET /core/v5/charges): bandeira e parcelas, para a estimativa pela tabela (src/lib/pagarme.js).
+// Autenticação: Basic com a chave secreta (sk_...) como usuário e senha vazia. Variável PAGARME_SECRET_KEY na Vercel.
+async function pagarme(caminho) {
+  const r = await fetch(`https://api.pagar.me/core/v5/${caminho}`, {
+    headers: { Authorization: 'Basic ' + Buffer.from(`${process.env.PAGARME_SECRET_KEY}:`).toString('base64'), Accept: 'application/json' } })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(`Pagar.me: ${j.message || r.status}${r.status === 401 ? ' (confira a PAGARME_SECRET_KEY na Vercel)' : ''}`)
+  return j
+}
+async function taxasPagarme(mes) {
+  const [a, m] = mes.split('-').map(Number)
+  const de = `${mes}-01`, ate = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10)
+  const taxa = { fee: 0, anticipation_fee: 0, fraud_coverage_fee: 0 }, porTipo = {}
+  const cobrancasComTaxa = new Set()
+  let cursor = '', paginas = 0
+  do {
+    const q = new URLSearchParams({ created_since: de, created_until: ate, size: '1000' })
+    if (cursor) q.set('forward_cursor', cursor)
+    const j = await pagarme(`payables?${q}`)
+    for (const p of j.data || []) {
+      for (const k of Object.keys(taxa)) taxa[k] += Number(p[k]) || 0
+      const t = porTipo[p.type || 'outro'] ||= { n: 0, valor: 0 }
+      t.n++; t.valor += Number(p.amount) || 0
+      if (p.charge_id) cobrancasComTaxa.add(p.charge_id)
+    }
+    const prox = j.paging?.forward_cursor || ''
+    cursor = (j.data || []).length && prox && prox !== cursor ? prox : ''
+  } while (cursor && ++paginas < 50)
+  const cobrancas = []
+  for (let page = 1; page <= 50; page++) {
+    const j = await pagarme(`charges?${new URLSearchParams({ status: 'paid', created_since: de, created_until: ate, page: String(page), size: '100' })}`)
+    for (const c of j.data || []) {
+      const data = String(c.paid_at || c.created_at || '').slice(0, 10)
+      cobrancas.push({ id: c.id, data, metodo: c.payment_method, bandeira: c.last_transaction?.card?.brand || '',
+        parcelas: Number(c.last_transaction?.installments) || 1, valor: (Number(c.paid_amount ?? c.amount) || 0) / 100,
+        reembolsado: (Number(c.canceled_amount) || 0) / 100 })
+    }
+    if ((j.data || []).length < 100) break
+  }
+  const centavos = v => Math.round(v) / 100
+  return { mes, taxa: { fee: centavos(taxa.fee), anticipation_fee: centavos(taxa.anticipation_fee), fraud_coverage_fee: centavos(taxa.fraud_coverage_fee) },
+    total: centavos(taxa.fee + taxa.anticipation_fee + taxa.fraud_coverage_fee), porTipo: Object.fromEntries(Object.entries(porTipo).map(([k, v]) => [k, { n: v.n, valor: centavos(v.valor) }])),
+    cobrancasComTaxa: cobrancasComTaxa.size, cobrancas }
+}
+
 // Lojas do Bling cujos pedidos são produto para marketing (o nome da loja decide)
 const LOJAS_MKT = [[/bonifica/i, 'bonificacao'], [/premia/i, 'premiacao'], [/degusta/i, 'degustacao'], [/marketing/i, 'marketing']]
 // Shopify: pedido em que o cliente pagou no máximo metade dos produtos (voucher de influenciador/presente).
@@ -415,6 +463,12 @@ export default async function handler(req, res) {
       if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ erro: 'Mês inválido' })
       if (!process.env.MELHORENVIO_TOKEN) return res.status(400).json({ erro: 'Falta configurar MELHORENVIO_TOKEN na Vercel (Melhor Envio › Integrações › Permissões de acesso › gerar token, com leitura de envios).' })
       return res.status(200).json(await enviosMelhorEnvio(mes))
+    }
+    if (acao === 'pagarme') {
+      const mes = String(req.body.mes || '')
+      if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ erro: 'Mês inválido' })
+      if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel (dashboard do Pagar.me › Desenvolvimento › Chaves › chave secreta sk_...).', semChave: true })
+      return res.status(200).json(await taxasPagarme(mes))
     }
     if (acao === 'pagas') {
       // contas a pagar (ou a receber) PAGAS entre duas datas: as que estavam em aberto no fim de um mês e foram

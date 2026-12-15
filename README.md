@@ -87,6 +87,11 @@ Uma tela por mês, abas na ordem do fechamento:
 - **Taxas do Mercado Pago**: o relatório de Vendas (Faturamento das plataformas) lança sozinho, por mês da venda, as
   taxas das vendas que não são Balcão nem Ativação (Pix do site, links) em `dre_manuais`; a fatura do Mercado Pago
   não entra na competência (mistura Mercado Livre, Balcão e Ativação, que já trazem as taxas na comissão).
+- **Taxas do Pagar.me** (Manuais, `src/lib/pagarme.js`): "Buscar na Pagar.me" soma as taxas reais dos recebíveis do mês
+  (`api/financeiro.mjs` › `acao:'pagarme'`, `GET /core/v5/payables`: fee + anticipation_fee + fraud_coverage_fee; variável
+  `PAGARME_SECRET_KEY` na Vercel) e mostra a estimativa pela tabela de taxas; o relatório de cobranças (.csv) é a reserva,
+  calculado pela tabela (MDR por bandeira/parcelas + R$ 0,15 processamento + R$ 0,15 antifraude; Pix 0,5%; boleto R$ 3,19).
+  Um lançamento por mês em `dre_manuais` (vc.cartao), refeito a cada vez.
 - **Fretes** (`dre_fretes`, `dre_laricas_3.sql`, leitura em `src/lib/fretes.js`): extrato analítico da fatura dos
   Correios (.csv; ou da prévia de fatura, para fechar o mês antes do dia 20: a fatura fechada substitui a prévia, pela
   chave etiqueta + serviço, sem duplicar), Order Report da Lalamove e relatório de envios do Melhor Envio (.xlsx), cada envio no mês da

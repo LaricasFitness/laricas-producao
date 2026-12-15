@@ -13,6 +13,7 @@ import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes, chaveCanonicaCorreios, ehPreviaCorreios } from '../lib/fretes'
 import { lerDetalhesBling } from '../lib/canaisBling'
+import { lerRelatorioPagarme, resumirPorMes, lancarTaxaPagarme, TAXAS_PAGARME } from '../lib/pagarme'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
 
@@ -641,6 +642,7 @@ function TelaManuais({ d, fechado, onSalvo }) {
         <b>Costumam entrar todo mês:</b> {faltam.map(([desc, conta]) => <button key={desc} className="btn btn-ghost btn-sm" style={{ margin: 3 }} onClick={() => setNovo({ descricao: desc, conta, valor: '' })}>+ {desc}</button>)}
       </div>}
       <Fretes d={d} fechado={fechado} onSalvo={onSalvo} />
+      <TaxasPagarme d={d} fechado={fechado} onSalvo={onSalvo} />
       <ProdutosMarketing d={d} fechado={fechado} onSalvo={onSalvo} />
       <Rateios d={d} fechado={fechado} onSalvo={onSalvo} />
     </div>
@@ -763,6 +765,64 @@ function Fretes({ d, fechado, onSalvo }) {
         </div>)}
         {lidos.length > 0 && <div><button className="btn btn-primary btn-sm" onClick={gravar} disabled={ocupado}><Save size={13} /> Gravar fretes</button></div>}
       </div>}
+      {msg && <div className={`alert-banner ${msg.tipo}`} style={{ margin: 10 }}>{msg.txt}</div>}
+    </div>
+  )
+}
+
+// ── Taxas do Pagar.me (site e clube): API (taxa real dos recebíveis) ou relatório de cobranças (pela tabela) ──
+function TaxasPagarme({ d, fechado, onSalvo }) {
+  const [api, setApi] = useState(null)        // resposta da API
+  const [rel, setRel] = useState(null)        // { nome, porMes } do relatório
+  const [msg, setMsg] = useState(null)
+  const [ocupado, setOcupado] = useState('')
+  const lancado = (d.manuais || []).filter(m => /^pagar\.me/i.test(m.descricao))
+  async function buscar() {
+    setOcupado('Buscando na Pagar.me…'); setMsg(null)
+    try { setApi(await chamarFin({ acao: 'pagarme', mes: d.mes })) }
+    catch (e) { setMsg({ tipo: /PAGARME_SECRET_KEY/.test(e.message) ? 'warning' : 'danger', txt: e.message }) }
+    setOcupado('')
+  }
+  async function ler(f) {
+    setMsg(null)
+    try { const c = await lerRelatorioPagarme(f); setRel({ nome: f.name, porMes: resumirPorMes(c) }) }
+    catch (e) { setMsg({ tipo: 'danger', txt: e.message }) }
+  }
+  async function lancar(mes, valor, fonte) {
+    setOcupado('Lançando…'); setMsg(null)
+    try {
+      if (await lancarTaxaPagarme(mes, valor, fonte, usuario().nome)) { setMsg({ tipo: 'ok', txt: `${rotuloMes(mes)}: ${brl(valor)} de taxas do Pagar.me lançadas (Cartão e meios de pagamento).` }); onSalvo() }
+    } catch (e) { setMsg({ tipo: 'danger', txt: /fechado/i.test(e.message) ? 'O mês está fechado.' : erroMsg(e) }) }
+    setOcupado('')
+  }
+  const tabelaApi = api ? resumirPorMes(api.cobrancas || [])[d.mes] : null
+  return (
+    <div className="card">
+      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Taxas do Pagar.me</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
+        (site e clube, pelo mês do pagamento · um lançamento por mês, refeito a cada vez: não duplica · tabela de {TAXAS_PAGARME.emitida})</span></div>
+      <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+        <div>Lançado em {rotuloMes(d.mes)}: {lancado.length ? lancado.map(m => <b key={m.id}>{brl(+m.valor)} <span style={{ fontWeight: 400, color: 'var(--gray-500)' }}>({m.descricao})</span> </b>) : <span style={{ color: 'var(--danger)' }}>nada</span>}</div>
+        {!fechado && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button className="btn btn-primary btn-sm" onClick={buscar} disabled={!!ocupado}><RefreshCw size={12} /> Buscar na Pagar.me</button>
+          <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>ou o relatório de cobranças (.csv):</span>
+          <input type="file" accept=".csv" onChange={e => { if (e.target.files[0]) ler(e.target.files[0]); e.target.value = '' }} />
+        </div>}
+        {ocupado && <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>{ocupado}</div>}
+        {api && <div style={{ fontSize: 12 }}>
+          <b>API</b> · recebíveis de {rotuloMes(d.mes)}: taxa {brl(api.taxa.fee)} + antecipação {brl(api.taxa.anticipation_fee)} + antifraude {brl(api.taxa.fraud_coverage_fee)} = <b>{brl(api.total)}</b>
+          {tabelaApi && <span style={{ color: 'var(--gray-500)' }}> · {tabelaApi.n} cobranças pagas, {brl(tabelaApi.valor)}; pela tabela daria {brl(tabelaApi.taxa)}</span>}
+          {!fechado && api.total > 0 && <button className="btn btn-ghost btn-sm" style={{ marginLeft: 6 }} onClick={() => lancar(d.mes, api.total, 'API')} disabled={!!ocupado}><Save size={12} /> Lançar {brl(api.total)}</button>}
+        </div>}
+        {rel && Object.entries(rel.porMes).sort().map(([mes, r]) => <div key={mes} style={{ fontSize: 12 }}>
+          <b>Relatório</b> · {rotuloMes(mes)}: {r.n} cobranças pagas, {brl(r.valor)} · taxa pela tabela <b>{brl(r.taxa)}</b> ({(r.valor ? r.taxa / r.valor * 100 : 0).toFixed(2).replace('.', ',')}%)
+          <span style={{ color: 'var(--gray-500)' }}> · {Object.entries(r.porMetodo).map(([k, v]) => `${{ credit_card: 'cartão', pix: 'Pix', boleto: 'boleto' }[k] || k}: ${v.n} = ${brl(v.taxa)}`).join(' · ')}</span>
+          {!fechado && <button className="btn btn-ghost btn-sm" style={{ marginLeft: 6 }} onClick={() => lancar(mes, r.taxa, 'relatório, pela tabela')} disabled={!!ocupado}><Save size={12} /> Lançar {brl(r.taxa)}</button>}
+        </div>)}
+        <div style={{ fontSize: 11, color: 'var(--gray-500)' }}>
+          Tabela: MDR por bandeira e parcelas + R$ {TAXAS_PAGARME.processamento.toFixed(2).replace('.', ',')} de processamento + R$ {TAXAS_PAGARME.antifraude.toFixed(2).replace('.', ',')} de antifraude por cartão; Pix 0,5%; boleto R$ {TAXAS_PAGARME.boleto.toFixed(2).replace('.', ',')}.
+          A API traz a taxa efetivamente descontada em cada recebível.
+        </div>
+      </div>
       {msg && <div className={`alert-banner ${msg.tipo}`} style={{ margin: 10 }}>{msg.txt}</div>}
     </div>
   )
@@ -1000,7 +1060,7 @@ function TelaPassos({ d, onSalvo, irPara }) {
     { id: 'midia', t: 'Meta e Google pela planilha da agência', auto: manuaisDe(/^vm\.midia$/).length > 0, aba: 'manuais', det: `${manuaisDe(/^vm\.midia$/).length} lançamento(s) de mídia`,
       como: 'Manuais › "+ Meta (planilha da agência)" e "+ Google (planilha da agência)" com o investimento do mês.' },
     { id: 'taxas', t: 'Taxas descontadas na venda (Mercado Pago, Pagar.me, Shopify, checkout)', auto: manuaisDe(/^vc\.cartao$/).length > 0, aba: 'manuais', det: `${manuaisDe(/^vc\.cartao$/).length} lançamento(s) de taxas`,
-      como: 'Mercado Pago: vem sozinho ao importar o relatório de Vendas (Importar e classificar › Faturamento das plataformas); Balcão e Ativação já trazem as taxas na comissão e o Mercado Livre, pela planilha dele. Não lance a fatura do Mercado Pago: ela mistura tudo isso. Pagar.me, Shopify Payments e checkout abandonado: um lançamento manual para cada.' },
+      como: 'Mercado Pago: vem sozinho ao importar o relatório de Vendas (Importar e classificar › Faturamento das plataformas); Balcão e Ativação já trazem as taxas na comissão e o Mercado Livre, pela planilha dele. Não lance a fatura do Mercado Pago: ela mistura tudo isso. Pagar.me: Manuais › Taxas do Pagar.me (buscar na API ou importar o relatório de cobranças). Shopify Payments e checkout abandonado: um lançamento manual para cada.' },
     { id: 'anuidades', t: 'Anuidades ÷ 12 e acertos sem caixa', aba: 'manuais', det: `${d.manuais.length} lançamento(s) manuais no mês`,
       como: 'Manuais › Fidelimax (4.190 ÷ 12) e acertos como o da Dark Store. Marque quando conferir.' },
     { grupo: '4. CMV' },
