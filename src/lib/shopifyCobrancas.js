@@ -82,25 +82,28 @@ export async function converterParaReais(faturas) {
 }
 
 // Grava as faturas lidas (a mesma fatura em dois arquivos: fica a leitura com mais cobranças).
-// Mês fechado fica como está (avisa). Lançamentos antigos à mão ("Shopify Payments: taxas", "Shopify: checkout
+// Mês fechado e mês da planilha da DRE (jan a set/26: os lançamentos de lá ficam como estão) não são tocados (avisa). Lançamentos antigos à mão ("Shopify Payments: taxas", "Shopify: checkout
 // abandonado") nos meses tocados: pergunta antes de apagar, senão viriam em dobro.
 export async function gravarCobrancasShopify(lidas, por) {
   const porFatura = {}
   for (const f of lidas) if (!porFatura[f.fatura] || f.n > porFatura[f.fatura].n) porFatura[f.fatura] = f
   const faturas = Object.values(porFatura)
   const meses = [...new Set(faturas.flatMap(f => f.linhas.map(l => l.mes)))]
-  const { data: fech } = await supabase.from('dre_mes').select('mes').eq('visao', 'competencia').not('fechado_em', 'is', null).in('mes', meses.length ? meses : ['-'])
-  const fechados = new Set((fech || []).map(r => r.mes))
-  const abertos = meses.filter(m => !fechados.has(m))
+  const { data: dm } = await supabase.from('dre_mes').select('mes, fechado_em, extras').eq('visao', 'competencia').in('mes', meses.length ? meses : ['-'])
+  const fechados = new Set((dm || []).filter(r => r.fechado_em).map(r => r.mes))
+  const planilha = new Set((dm || []).filter(r => r.extras?.planilha?.linhas?.length).map(r => r.mes))
+  for (const m of planilha) fechados.delete(m)
+  const abertos = meses.filter(m => !fechados.has(m) && !planilha.has(m))
   const { data: ja, error } = await supabase.from('dre_manuais').select('id, mes, descricao, valor').ilike('descricao', 'Shopify%').in('mes', abertos.length ? abertos : ['-'])
   if (error) throw error
-  const antigos = (ja || []).filter(m => !ehLinhaShopify(m))
+  // o plano (assinatura) não vem no CSV: lançamento dele fica
+  const antigos = (ja || []).filter(m => !ehLinhaShopify(m) && !/assinatura|plano/i.test(m.descricao))
   if (antigos.length && !window.confirm(`Já há lançamento(s) à mão da Shopify nesses meses: ${antigos.map(m => `${m.mes} "${m.descricao}" (R$ ${(+m.valor).toFixed(2).replace('.', ',')})`).join(', ')}.\n\nEles viriam em dobro com as cobranças do CSV. Apagar?`)) return null
   const apagar = [...antigos, ...(ja || []).filter(m => faturas.some(f => m.descricao.startsWith(`${PREFIXO} ${f.fatura}:`)))]
   if (apagar.length) { const { error: e1 } = await supabase.from('dre_manuais').delete().in('id', apagar.map(m => m.id)); if (e1) throw e1 }
   const em = new Date().toISOString()
-  const linhas = faturas.flatMap(f => f.linhas.filter(l => !fechados.has(l.mes)).map(l => ({
+  const linhas = faturas.flatMap(f => f.linhas.filter(l => abertos.includes(l.mes)).map(l => ({
     mes: l.mes, descricao: `${PREFIXO} ${f.fatura}: ${l.item}`, conta: l.conta, valor: l.valor, por: por || null, em })))
   if (linhas.length) { const { error: e2 } = await supabase.from('dre_manuais').insert(linhas); if (e2) throw e2 }
-  return { gravadas: linhas.length, fechados: [...fechados], meses: abertos }
+  return { gravadas: linhas.length, fechados: [...fechados], planilha: [...planilha], meses: abertos }
 }

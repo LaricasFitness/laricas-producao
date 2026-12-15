@@ -848,7 +848,7 @@ function CobrancasShopify({ d, fechado, onSalvo }) {
       const r = await gravarCobrancasShopify(lidas, usuario().nome)
       if (r) {
         setLidas([])
-        setMsg({ tipo: 'ok', txt: `Cobranças gravadas: ${r.gravadas} linha(s) em ${r.meses.map(rotuloMes).join(', ')}.${r.fechados.length ? ` Meses fechados ficaram como estavam: ${r.fechados.map(rotuloMes).join(', ')}.` : ''}` })
+        setMsg({ tipo: 'ok', txt: `Cobranças gravadas: ${r.gravadas} linha(s) em ${r.meses.map(rotuloMes).join(', ')}.${r.fechados.length ? ` Meses fechados ficaram como estavam: ${r.fechados.map(rotuloMes).join(', ')}.` : ''}${r.planilha.length ? ` Meses da planilha da DRE não mudam: ${r.planilha.map(rotuloMes).join(', ')}.` : ''}` })
         onSalvo()
       }
     } catch (e) { setMsg({ tipo: 'danger', txt: erroMsg(e) }) }
