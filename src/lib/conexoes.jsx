@@ -9,6 +9,7 @@ const CONEXOES = [
   { id: 'shopify', nome: 'Shopify', dica: 'SHOPIFY_LOJA, SHOPIFY_CLIENT_ID e SHOPIFY_CLIENT_SECRET na Vercel' },
   { id: 'melhorenvio', nome: 'Melhor Envio', dica: 'MELHORENVIO_TOKEN na Vercel (Melhor Envio › Integrações › Permissões de acesso)' },
   { id: 'lalamove', nome: 'Lalamove', dica: 'LALAMOVE_API_KEY e LALAMOVE_API_SECRET na Vercel (Partner Portal)' },
+  { id: 'pagarme', nome: 'Pagar.me', dica: 'PAGARME_SECRET_KEY na Vercel (dashboard Pagar.me › Configurações › Chaves, somente leitura)' },
 ]
 
 export default function Conexoes() {

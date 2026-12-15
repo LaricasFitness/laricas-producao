@@ -777,6 +777,7 @@ export default async function handler(req, res) {
         shopify: !!(process.env.SHOPIFY_LOJA && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET),
         melhorenvio: !!process.env.MELHORENVIO_TOKEN,
         lalamove: !!(process.env.LALAMOVE_API_KEY && process.env.LALAMOVE_API_SECRET),
+        pagarme: !!process.env.PAGARME_SECRET_KEY,
       })
     }
     const tk = await tokenBling(db)
