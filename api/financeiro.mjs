@@ -337,11 +337,15 @@ async function taxasPagarme(mes) {
   const de = `${mes}-01`, ate = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10)
   const taxa = { fee: 0, anticipation_fee: 0, fraud_coverage_fee: 0 }, porTipo = {}
   const cobrancasComTaxa = new Set()
-  let cursor = '', paginas = 0
+  // página seguinte pelo forward_cursor; sem cursor mas com paging.next, pela página (paginação antiga)
+  let cursor = '', pagina = 1, paginas = 0, vistos = new Set()
   do {
     const q = new URLSearchParams({ created_since: de, created_until: ate, size: '1000' })
-    if (cursor) q.set('forward_cursor', cursor)
+    if (cursor) q.set('forward_cursor', cursor); else if (pagina > 1) q.set('page', String(pagina))
     const j = await pagarme(`payables?${q}`)
+    const novos = (j.data || []).filter(p => !vistos.has(String(p.id)))
+    novos.forEach(p => vistos.add(String(p.id)))
+    j.data = novos
     for (const p of j.data || []) {
       for (const k of Object.keys(taxa)) taxa[k] += Number(p[k]) || 0
       const t = porTipo[p.type || 'outro'] ||= { n: 0, valor: 0 }
@@ -349,8 +353,10 @@ async function taxasPagarme(mes) {
       if (p.charge_id) cobrancasComTaxa.add(p.charge_id)
     }
     const prox = j.paging?.forward_cursor || ''
-    cursor = (j.data || []).length && prox && prox !== cursor ? prox : ''
-  } while (cursor && ++paginas < 50)
+    const temMais = novos.length && (prox ? prox !== cursor : !!j.paging?.next)
+    if (prox) cursor = prox; else pagina++
+    if (!temMais) break
+  } while (++paginas < 50)
   const cobrancas = []
   for (let page = 1; page <= 50; page++) {
     const j = await pagarme(`charges?${new URLSearchParams({ status: 'paid', created_since: de, created_until: ate, page: String(page), size: '100' })}`)
