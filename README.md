@@ -97,7 +97,8 @@ Uma tela por mês, abas na ordem do fechamento:
   Cartão e meios de pagamento; apps → Ferramentas de marketing (Frenet → Sistemas); Shopify Email → Ferramentas de
   marketing; assinatura do plano fica de fora (anual, entra pelo rateio). Grava em `dre_manuais` uma linha por fatura ×
   mês × item ("Shopify: fatura <nº>: <item>"); reimportar a mesma fatura substitui as linhas dela. Nos meses com
-  cobranças importadas, a conta da Shopify do Bling fica só no caixa (`montarDRE`). Tarefa do dia 1 a 5 em Hoje.
+  cobranças importadas, a conta da Shopify do Bling fica só no caixa (`montarDRE`). Faturas até out/26 vêm em
+  dólar: PTAX de venda do dia da fatura (`api/shopify-faturamento.mjs?ptax=`) + IOF de 3,5% (estimativa). Tarefa do dia 1 a 5 em Hoje.
 - **Fretes** (`dre_fretes`, `dre_laricas_3.sql`, leitura em `src/lib/fretes.js`): extrato analítico da fatura dos
   Correios (.csv; ou da prévia de fatura, para fechar o mês antes do dia 20: a fatura fechada substitui a prévia, pela
   chave etiqueta + serviço, sem duplicar), Order Report da Lalamove e relatório de envios do Melhor Envio (.xlsx), cada envio no mês da

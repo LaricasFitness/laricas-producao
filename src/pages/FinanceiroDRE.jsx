@@ -13,7 +13,7 @@ import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes, chaveCanonicaCorreios, ehPreviaCorreios } from '../lib/fretes'
 import { lerDetalhesBling } from '../lib/canaisBling'
-import { lerCobrancasShopify, gravarCobrancasShopify, ehLinhaShopify } from '../lib/shopifyCobrancas'
+import { lerCobrancasShopify, converterParaReais, gravarCobrancasShopify, ehLinhaShopify } from '../lib/shopifyCobrancas'
 import { lerRelatorioPagarme, resumirPorMes, lancarTaxaPagarme, TAXAS_PAGARME } from '../lib/pagarme'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
@@ -838,7 +838,9 @@ function CobrancasShopify({ d, fechado, onSalvo }) {
   const contaBling = (d.pagar || []).filter(l => /shopify/i.test(l.nome || ''))
   async function ler(arqs) {
     setMsg(null)
-    try { setLidas((await Promise.all(arqs.map(lerCobrancasShopify))).flat()) } catch (e) { setLidas([]); setMsg({ tipo: 'danger', txt: e.message }) }
+    setOcupado(true)
+    try { setLidas(await converterParaReais((await Promise.all(arqs.map(lerCobrancasShopify))).flat())) } catch (e) { setLidas([]); setMsg({ tipo: 'danger', txt: e.message }) }
+    setOcupado(false)
   }
   async function gravar() {
     setOcupado(true); setMsg(null)
@@ -856,14 +858,14 @@ function CobrancasShopify({ d, fechado, onSalvo }) {
   return (
     <div className="card">
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Cobranças da Shopify</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
-        (CSV de Configurações › Faturamento › Cobranças › Exportar · cada cobrança entra no mês da data dela, já em reais · reimportar a mesma fatura substitui · o plano anual fica no rateio)</span></div>
+        (CSV de Configurações › Faturamento › Cobranças › Exportar · cada cobrança entra no mês da data dela, em reais (faturas em dólar: PTAX do dia da fatura + IOF) · reimportar a mesma fatura substitui · o plano anual fica no rateio)</span></div>
       <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
         <div>{rotuloMes(d.mes)}: {doMes.length ? <>{doMes.map(m => <span key={m.id} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{m.descricao.replace(/^Shopify: fatura /, 'fat. ')} <b>{brl(+m.valor)}</b></span>)}
           <b>· total {brl(doMes.reduce((t, m) => t + +m.valor, 0))}</b></> : <span style={{ color: 'var(--gray-500)' }}>nenhuma cobrança importada</span>}</div>
         {contaBling.length > 0 && <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>Conta da Shopify no Bling com competência no mês: {contaBling.map(l => brl(+l.valor)).join(', ')} · {doMes.length ? 'fica só no caixa (a competência vem do CSV)' : 'entra em Sistemas enquanto o CSV não for importado'}</div>}
         {!fechado && <input type="file" multiple accept=".csv" onChange={e => ler([...e.target.files])} />}
         {lidas.map(f => <div key={f.fatura + f.n} style={{ fontSize: 12 }}>
-          <b>Fatura {f.fatura}</b> · {f.n} cobranças de {f.de.slice(8, 10)}/{f.de.slice(5, 7)} a {f.ate.slice(8, 10)}/{f.ate.slice(5, 7)} · total {brl(f.total)}{f.plano ? <span className="pill neutral" style={{ marginLeft: 4 }}>plano {brl(f.plano)} fica de fora (rateio)</span> : null}
+          <b>Fatura {f.fatura}</b> · {f.n} cobranças de {f.de.slice(8, 10)}/{f.de.slice(5, 7)} a {f.ate.slice(8, 10)}/{f.ate.slice(5, 7)} · total {brl(f.total)}{f.cambio && <span className="pill warning" style={{ marginLeft: 4 }}>US$ {fmt(f.cambio.usd)} × PTAX {f.cambio.ptax.toFixed(4).replace('.', ',')} ({f.cambio.data.slice(8, 10)}/{f.cambio.data.slice(5, 7)}) + IOF {String(f.cambio.iof).replace('.', ',')}%</span>}{f.plano ? <span className="pill neutral" style={{ marginLeft: 4 }}>plano {brl(f.plano)} fica de fora (rateio)</span> : null}
           <div style={{ color: 'var(--gray-500)' }}>{f.linhas.map(l => `${l.mes.slice(5, 7)}/${l.mes.slice(0, 4)} ${l.item} ${brl(l.valor)} (${nomeConta(l.conta)})`).join(' · ')}</div>
         </div>)}
         {lidas.length > 0 && <div><button className="btn btn-primary btn-sm" onClick={gravar} disabled={ocupado}><Save size={13} /> Gravar cobranças</button></div>}

@@ -5,6 +5,8 @@ import { supabase } from '../supabase'
 //   order_commission → taxa por transação (vc.cartao) · application_fee → apps (Frenet em Sistemas, o resto em
 //   Ferramentas de marketing) · shopify_email → Ferramentas de marketing · assinatura do plano → fica de fora
 //   (o plano é anual e entra pelo rateio).
+// Até out/26 a Shopify cobrava em dólar: essas faturas são convertidas pela PTAX de venda do dia da fatura (última
+// cobrança) + IOF do cartão (IOF_CARTAO). É estimativa: o banco usa o câmbio dele.
 // Grava em dre_manuais, uma linha por fatura × mês × item: "Shopify: fatura <nº>: <item>". Importar de novo a
 // mesma fatura substitui as linhas dela (cada cobrança pertence a uma só fatura, então nada conta duas vezes).
 // Nos meses com cobranças importadas, a conta da Shopify do Bling fica só no caixa (montarDRE, dreLaricas.js).
@@ -12,6 +14,7 @@ import { supabase } from '../supabase'
 export const PREFIXO = 'Shopify: fatura'
 export const ehLinhaShopify = m => (m.descricao || '').startsWith(PREFIXO + ' ')
 const r2 = v => Math.round(v * 100) / 100
+export const IOF_CARTAO = 3.5
 
 function separar(l) {
   const o = []; let x = '', q = false
@@ -44,10 +47,10 @@ export async function lerCobrancasShopify(arquivo) {
     const r = separar(l)
     const bill = r[c('Bill #')], cat = r[c('Charge category')], valor = parseFloat(r[c('Amount')]) || 0
     const moeda = r[c('Currency')]
-    if (moeda && moeda !== 'BRL') throw new Error(`${arquivo.name}: cobrança em ${moeda}; esperava valores em reais.`)
     const data = (r[c('Charge date')] || r[c('Date')] || '').slice(0, 10)
     if (!bill || !/^\d{4}-\d{2}-\d{2}$/.test(data)) continue
-    const f = faturas[bill] ||= { fatura: bill, grupos: {}, total: 0, n: 0, de: data, ate: data, plano: 0 }
+    const f = faturas[bill] ||= { fatura: bill, moeda: moeda || 'BRL', grupos: {}, total: 0, n: 0, de: data, ate: data, plano: 0 }
+    if ((moeda || 'BRL') !== f.moeda) throw new Error(`${arquivo.name}: fatura ${bill} com duas moedas.`)
     f.total += valor; f.n++
     if (data < f.de) f.de = data
     if (data > f.ate) f.ate = data
@@ -60,6 +63,22 @@ export async function lerCobrancasShopify(arquivo) {
     ...f, total: r2(f.total), plano: r2(f.plano),
     linhas: Object.values(grupos).map(g => ({ ...g, valor: r2(g.valor) })).filter(g => g.valor).sort((a, b) => a.mes.localeCompare(b.mes) || a.item.localeCompare(b.item)),
   }))
+}
+
+// Faturas em USD → reais pela PTAX do dia da fatura + IOF. Devolve as faturas com valores em reais e f.cambio.
+export async function converterParaReais(faturas) {
+  const out = []
+  for (const f of faturas) {
+    if (f.moeda === 'BRL') { out.push(f); continue }
+    if (f.moeda !== 'USD') throw new Error(`Fatura ${f.fatura} em ${f.moeda}: só sei converter dólar.`)
+    const r = await fetch(`/api/shopify-faturamento?ptax=${f.ate}`)
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok || !j.cotacao) throw new Error(`Sem PTAX para a fatura ${f.fatura} (${f.ate}): ${j.erro || r.status}`)
+    const fator = j.cotacao * (1 + IOF_CARTAO / 100)
+    out.push({ ...f, moeda: 'BRL', cambio: { usd: f.total, ptax: j.cotacao, data: j.data, iof: IOF_CARTAO },
+      total: r2(f.total * fator), plano: r2(f.plano * fator), linhas: f.linhas.map(l => ({ ...l, valor: r2(l.valor * fator) })).filter(l => l.valor) })
+  }
+  return out
 }
 
 // Grava as faturas lidas (a mesma fatura em dois arquivos: fica a leitura com mais cobranças).

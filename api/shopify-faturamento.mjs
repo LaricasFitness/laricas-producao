@@ -6,7 +6,9 @@
 //   SHOPIFY_CLIENT_ID      Client ID do app
 //   SHOPIFY_CLIENT_SECRET  Client secret do app
 // O token de acesso (vale 24 h) é pedido a cada chamada pelo client credentials grant.
-
+//
+// GET /api/shopify-faturamento?ptax=2026-10-10  PTAX de venda do dólar (Banco Central) do dia ou do último dia útil
+//   antes dele: converte as faturas antigas da Shopify, cobradas em USD (src/lib/shopifyCobrancas.js).
 
 import { resumirPedidos } from '../src/lib/shopifyFaturamento.js'
 import { exigirSessao } from './_sessao.mjs'
@@ -62,6 +64,19 @@ async function token(loja) {
   return j.access_token
 }
 
+// PTAX de venda (Banco Central) do dia ou do último dia útil antes dele
+async function ptax(data) {
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(new Date(data + 'T12:00:00Z').getTime() - i * 864e5)
+    const mdY = `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}-${d.getUTCFullYear()}`
+    const r = await fetch(`https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao='${mdY}'&$format=json`)
+    const j = await r.json().catch(() => ({}))
+    const v = j.value?.[j.value.length - 1]?.cotacaoVenda
+    if (v) return { cotacao: v, data: d.toISOString().slice(0, 10) }
+  }
+  return null
+}
+
 // Início do mês em Brasília (UTC−3) em ISO UTC
 const inicioMes = (a, m) => new Date(Date.UTC(a, m - 1, 1, 3)).toISOString()
 
@@ -70,6 +85,12 @@ export default async function handler(req, res) {
   const origem = req.headers.origin || (req.headers.referer ? new URL(req.headers.referer).origin : '')
   if (origem && !ORIGENS.some(r => r.test(origem))) return res.status(403).json({ erro: 'Origem não autorizada' })
   if (!(await exigirSessao(req, res))) return
+  if (req.query.ptax) {
+    const data = String(req.query.ptax)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return res.status(400).json({ erro: 'Data inválida (AAAA-MM-DD).' })
+    const p = await ptax(data).catch(() => null)
+    return p ? res.status(200).json(p) : res.status(502).json({ erro: 'Sem cotação do Banco Central para ' + data })
+  }
   const mes = String(req.query.mes || '')
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return res.status(400).json({ erro: 'Informe o mês (AAAA-MM).' })
   const loja = process.env.SHOPIFY_LOJA
