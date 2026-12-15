@@ -11,7 +11,7 @@ import FinanceiroAno from './FinanceiroAno'
 import { COMO, DescItem, OpcoesConta, ItensConta, mudarContaBling, useModoValor, SeletorValor, ValorPct } from './DreItens'
 import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
-import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes } from '../lib/fretes'
+import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes, chaveCanonicaCorreios, ehPreviaCorreios } from '../lib/fretes'
 import { lerDetalhesBling } from '../lib/canaisBling'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
@@ -688,18 +688,58 @@ function Fretes({ d, fechado, onSalvo }) {
     for (const f of files) { try { out.push({ nome: f.name, ...(await lerArquivoFrete(f)) }) } catch (e) { setMsg({ tipo: 'danger', txt: e.message }) } }
     setLidos(out)
   }
+  async function upsertFretes(linhas) {
+    for (let i = 0; i < linhas.length; i += 500) {
+      let { error } = await supabase.from('dre_fretes').upsert(linhas.slice(i, i + 500), { onConflict: 'chave' })
+      // antes do dre_laricas_5.sql não existe a coluna vencimento
+      if (error && /vencimento/.test(error.message)) ({ error } = await supabase.from('dre_fretes').upsert(linhas.slice(i, i + 500).map(({ vencimento, ...l }) => l), { onConflict: 'chave' }))
+      if (error) throw error
+    }
+  }
+  // Correios, prévia ou fatura fechada: o mesmo envio (etiqueta + serviço) tem a mesma chave nos dois arquivos.
+  // Lançamento já gravado (inclusive no formato antigo da chave) é atualizado, não duplicado; a prévia não
+  // sobrescreve o que já veio da fatura fechada; e o que estava numa prévia e não veio no arquivo novo do mesmo
+  // ciclo (do 1º envio do arquivo até o fechamento) é apagado: não foi cobrado.
+  async function gravarCorreios(arq, quem) {
+    const datas = arq.linhas.map(l => l.data).sort()
+    const de = new Date(new Date(datas[0] + 'T12:00:00').getTime() - 60 * 864e5).toISOString().slice(0, 10)
+    const { data: ja, error } = await supabase.from('dre_fretes').select('id, chave, data, documento')
+      .eq('origem', 'correios').gte('data', de).lte('data', datas[datas.length - 1]).range(0, 9999)
+    if (error) throw error
+    const porCanon = new Map((ja || []).map(r => [chaveCanonicaCorreios(r.chave, r.data), r]))
+    let mantidos = 0
+    const linhas = []
+    for (const l of arq.linhas) {
+      const ex = porCanon.get(l.chave)
+      if (ex && arq.tipo === 'previa' && !ehPreviaCorreios(ex.documento)) { mantidos++; continue }
+      linhas.push({ ...l, chave: ex ? ex.chave : l.chave, por: quem })
+    }
+    await upsertFretes(linhas)
+    const noArquivo = new Set(arq.linhas.map(l => l.chave))
+    // ciclo da fatura: do dia 16 do mês anterior ao fechamento (dia 15)
+    const [fa, fm] = arq.fechamento.split('-').map(Number)
+    const inicio = new Date(Date.UTC(fa, fm - 2, 16)).toISOString().slice(0, 10)
+    const sobras = (ja || []).filter(r => ehPreviaCorreios(r.documento) && r.data >= inicio && r.data <= arq.fechamento && !noArquivo.has(chaveCanonicaCorreios(r.chave, r.data)))
+    if (sobras.length) { const { error: e2 } = await supabase.from('dre_fretes').delete().in('id', sobras.map(r => r.id)); if (e2) throw e2 }
+    return { gravados: linhas.length, mantidos, apagados: sobras.length }
+  }
   async function gravar() {
     setOcupado(true); setMsg(null)
     try {
       const quem = usuario().nome || null
-      const linhas = lidos.flatMap(l => l.linhas).map(l => ({ ...l, por: quem }))
-      for (let i = 0; i < linhas.length; i += 500) {
-        let { error } = await supabase.from('dre_fretes').upsert(linhas.slice(i, i + 500), { onConflict: 'chave' })
-        // antes do dre_laricas_5.sql não existe a coluna vencimento
-        if (error && /vencimento/.test(error.message)) ({ error } = await supabase.from('dre_fretes').upsert(linhas.slice(i, i + 500).map(({ vencimento, ...l }) => l), { onConflict: 'chave' }))
-        if (error) throw error
+      // fatura fechada antes da prévia: a prévia de um envio já faturado fica de fora
+      const ordem = [...lidos].sort((a, b) => (a.tipo === 'previa') - (b.tipo === 'previa'))
+      const outras = ordem.filter(l => l.origem !== 'correios').flatMap(l => l.linhas).map(l => ({ ...l, por: quem }))
+      await upsertFretes(outras)
+      let n = outras.length
+      const avisos = []
+      for (const arq of ordem.filter(l => l.origem === 'correios')) {
+        const r = await gravarCorreios(arq, quem)
+        n += r.gravados
+        if (r.mantidos) avisos.push(`${r.mantidos} envio(s) da prévia já estavam na fatura fechada e ficaram com o valor dela`)
+        if (r.apagados) avisos.push(`${r.apagados} lançamento(s) de prévia anterior que não vieram em ${arq.documento} foram apagados`)
       }
-      setLidos([]); setMsg({ tipo: 'ok', txt: `${linhas.length} envio(s) gravados. Cada um conta no mês da data do envio.` }); onSalvo()
+      setLidos([]); setMsg({ tipo: 'ok', txt: `${n} envio(s) gravados. Cada um conta no mês da data do envio.` + (avisos.length ? ' ' + avisos.join('; ') + '.' : '') }); onSalvo()
     } catch (e) { setMsg({ tipo: 'danger', txt: /fechado/i.test(e.message) ? e.message + ' (algum envio é de um mês já fechado)' : erroMsg(e) }) }
     setOcupado(false)
   }
@@ -709,7 +749,7 @@ function Fretes({ d, fechado, onSalvo }) {
   return (
     <div className="card">
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Fretes pela data do envio</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
-        (Correios: extrato analítico da fatura, .csv · Lalamove: Order Report, .xlsx · Melhor Envio: relatório de envios, .xlsx. As faturas e recargas dessas três no Bling ficam só no caixa)</span></div>
+        (Correios: extrato analítico da fatura ou da prévia, .csv · Lalamove: Order Report, .xlsx · Melhor Envio: relatório de envios, .xlsx. As faturas e recargas dessas três no Bling ficam só no caixa)</span></div>
       <div style={{ padding: 10, display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13 }}>
         {auto && <span style={{ width: '100%', fontSize: 12, color: 'var(--gray-500)' }}>Automático: {auto} {!fechado && <button className="btn btn-ghost btn-sm" onClick={() => buscarAuto()}><RefreshCw size={12} /> buscar de novo</button>}</span>}
         {Object.entries(ORIGENS_FRETE).map(([k, nome]) => <span key={k}>{nome}: {doMes[k] ? <b>{brl(doMes[k].v)}</b> : <span style={{ color: 'var(--danger)' }}>sem relatório</span>}{doMes[k] && <span style={{ color: 'var(--gray-500)' }}> ({doMes[k].n})</span>}</span>)}
@@ -717,7 +757,7 @@ function Fretes({ d, fechado, onSalvo }) {
       {!fechado && <div style={{ padding: '0 10px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <input type="file" multiple accept=".csv,.xlsx" onChange={e => ler([...e.target.files])} />
         {lidos.map(l => <div key={l.nome} style={{ fontSize: 12 }}>
-          <b>{ORIGENS_FRETE[l.origem]}</b> · {l.documento} · {l.linhas.length} lançamento(s) · {brl(l.linhas.reduce((t, x) => t + x.valor, 0))}
+          <b>{ORIGENS_FRETE[l.origem]}</b> · {l.documento}{l.tipo === 'previa' && <span className="pill warning" style={{ marginLeft: 4 }}>a fatura fechada substitui depois</span>} · {l.linhas.length} lançamento(s) · {brl(l.linhas.reduce((t, x) => t + x.valor, 0))}
           {l.totalArquivo != null && (Math.abs(l.totalArquivo - l.linhas.reduce((t, x) => t + x.valor, 0)) < 0.01 ? <span className="pill ok" style={{ marginLeft: 4 }}>bate com o total da fatura</span> : <span className="pill danger" style={{ marginLeft: 4 }}>total da fatura: {brl(l.totalArquivo)}</span>)}
           <div style={{ color: 'var(--gray-500)' }}>{resumo(l)}</div>
         </div>)}
@@ -952,7 +992,7 @@ function TelaPassos({ d, onSalvo, irPara }) {
       como: 'Receitas › "Preencher o que está vazio": traz as vendas de Revenda e Venda direta e o nº de pedidos do Bling. Confira e salve.' },
     { grupo: '3. Planilhas' },
     { id: 'frete_correios', t: 'Correios: as duas faturas que cobrem o mês', auto: fr.correios.ok, aba: 'manuais', det: fr.correios.detalhe,
-      como: 'Correios Empresas › Faturas › extrato analítico (.csv) da fatura que fecha dia 15 deste mês e da que fecha dia 15 do mês seguinte. Manuais › Fretes pela data do envio.' },
+      como: 'Correios Empresas › Faturas › extrato analítico (.csv) da fatura que fecha dia 15 deste mês e da que fecha dia 15 do mês seguinte. Antes do dia 20 a segunda ainda não saiu: use o extrato analítico da prévia de fatura. Quando a fatura fechada sair, importe-a: ela substitui a prévia, sem duplicar. Manuais › Fretes pela data do envio.' },
     { id: 'frete_lalamove', t: 'Lalamove: Order Report do mês', auto: fr.lalamove.ok, aba: 'manuais', det: fr.lalamove.detalhe,
       como: 'As corridas chamadas pelo sistema entram sozinhas ao abrir o mês, com o valor final cobrado (a API da Lalamove só enxerga essas). Se alguma corrida foi chamada pelo app (ex.: coleta em fornecedor), importe o Order Report do mês (portal › Relatórios, .xlsx) em Manuais › Fretes; não duplica.' },
     { id: 'frete_melhorenvio', t: 'Melhor Envio: relatório de envios do mês', auto: fr.melhorenvio.ok, aba: 'manuais', det: fr.melhorenvio.detalhe,

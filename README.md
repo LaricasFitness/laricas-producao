@@ -88,7 +88,8 @@ Uma tela por mês, abas na ordem do fechamento:
   taxas das vendas que não são Balcão nem Ativação (Pix do site, links) em `dre_manuais`; a fatura do Mercado Pago
   não entra na competência (mistura Mercado Livre, Balcão e Ativação, que já trazem as taxas na comissão).
 - **Fretes** (`dre_fretes`, `dre_laricas_3.sql`, leitura em `src/lib/fretes.js`): extrato analítico da fatura dos
-  Correios (.csv), Order Report da Lalamove e relatório de envios do Melhor Envio (.xlsx), cada envio no mês da
+  Correios (.csv; ou da prévia de fatura, para fechar o mês antes do dia 20: a fatura fechada substitui a prévia, pela
+  chave etiqueta + serviço, sem duplicar), Order Report da Lalamove e relatório de envios do Melhor Envio (.xlsx), cada envio no mês da
   data dele. As faturas e recargas dessas três no Bling ficam só no caixa.
 - **Auditoria › CMV do caixa ao consumo**: compras pagas → compras recebidas → estoque inicial e final → CMV da DRE.
 - **Caixa**: extrato do Bling (`dre_caixa_lancamentos`).
