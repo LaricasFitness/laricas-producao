@@ -360,7 +360,8 @@ async function taxasPagarme(mes) {
         parcelas: Number(c.last_transaction?.installments) || 1, valor: (Number(c.paid_amount ?? c.amount) || 0) / 100,
         reembolsado: (Number(c.canceled_amount) || 0) / 100 })
     }
-    if ((j.data || []).length < 100) break
+    // a Pagar.me pode devolver menos que o size pedido (máx. 30 por página): segue enquanto houver próxima
+    if (!(j.data || []).length || !j.paging?.next) break
   }
   const centavos = v => Math.round(v) / 100
   return { mes, taxa: { fee: centavos(taxa.fee), anticipation_fee: centavos(taxa.anticipation_fee), fraud_coverage_fee: centavos(taxa.fraud_coverage_fee) },
