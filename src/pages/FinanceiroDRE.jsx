@@ -13,6 +13,7 @@ import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes, chaveCanonicaCorreios, ehPreviaCorreios } from '../lib/fretes'
 import { lerDetalhesBling } from '../lib/canaisBling'
+import { PREFIXO as PREFIXO_SHOPIFY, pctDoPlano, semTaxaPadrao, lerConfig as lerCfgShopify, salvarConfig as salvarCfgShopify, dividirFatura, lancarDivisao } from '../lib/shopifyFatura'
 import { lerRelatorioPagarme, resumirPorMes, lancarTaxaPagarme, TAXAS_PAGARME } from '../lib/pagarme'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
@@ -600,8 +601,7 @@ function TelaReceitas({ d, fechado, onSalvo }) {
 
 // ── Lançamentos manuais ───────────────────────────────────────────────────────
 const SUGESTOES = [
-  ['Pagar.me: taxas descontadas na venda', 'vc.cartao'], ['Shopify Payments: taxas', 'vc.cartao'],
-  ['Shopify: checkout abandonado', 'vc.cartao'], ['Meta (planilha da agência)', 'vm.midia'], ['Google (planilha da agência)', 'vm.midia'],
+  ['Pagar.me: taxas descontadas na venda', 'vc.cartao'], ['Meta (planilha da agência)', 'vm.midia'], ['Google (planilha da agência)', 'vm.midia'],
   ['Fidelimax: anuidade ÷ 12', 'vm.ferr'],
 ]
 function TelaManuais({ d, fechado, onSalvo }) {
@@ -643,6 +643,7 @@ function TelaManuais({ d, fechado, onSalvo }) {
       </div>}
       <Fretes d={d} fechado={fechado} onSalvo={onSalvo} />
       <TaxasPagarme d={d} fechado={fechado} onSalvo={onSalvo} />
+      <FaturaShopify d={d} fechado={fechado} onSalvo={onSalvo} />
       <ProdutosMarketing d={d} fechado={fechado} onSalvo={onSalvo} />
       <Rateios d={d} fechado={fechado} onSalvo={onSalvo} />
     </div>
@@ -822,6 +823,66 @@ function TaxasPagarme({ d, fechado, onSalvo }) {
           Tabela: MDR por bandeira e parcelas + R$ {TAXAS_PAGARME.processamento.toFixed(2).replace('.', ',')} de processamento + R$ {TAXAS_PAGARME.antifraude.toFixed(2).replace('.', ',')} de antifraude por cartão; Pix 0,5%; boleto R$ {TAXAS_PAGARME.boleto.toFixed(2).replace('.', ',')}.
           A API traz a taxa efetivamente descontada em cada recebível.
         </div>
+      </div>
+      {msg && <div className={`alert-banner ${msg.tipo}`} style={{ margin: 10 }}>{msg.txt}</div>}
+    </div>
+  )
+}
+
+// ── Fatura da Shopify: taxa por transação, plano e apps (a fatura vem inteira do Bling em Sistemas) ──
+function FaturaShopify({ d, fechado, onSalvo }) {
+  const fatura = (d.pagar || []).find(l => /shopify/i.test(l.nome || '') && /sistema/i.test(l.categoria || ''))
+  const [base, setBase] = useState(null)
+  const [cfg, setCfg] = useState(null)
+  const [msg, setMsg] = useState(null)
+  const [ocupado, setOcupado] = useState('')
+  useEffect(() => { lerCfgShopify().then(setCfg) }, [])
+  const lancado = (d.manuais || []).filter(m => m.descricao.startsWith(PREFIXO_SHOPIFY))
+  async function buscar() {
+    setOcupado('Buscando os pedidos do mês na Shopify…'); setMsg(null)
+    try {
+      const q = new URLSearchParams({ mes: d.mes, taxa: '1', ...(fatura?.vencimento ? { data: String(fatura.vencimento).slice(0, 10) } : {}) })
+      const r = await fetch(`/api/shopify-faturamento?${q}`)
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`)
+      setBase(j)
+      // primeira vez: % pelo plano e gateways manuais fora
+      setCfg(c => ({ pct: c?.pct ?? pctDoPlano(j.plano) ?? '', planoUsd: c?.planoUsd ?? '', iof: c?.iof ?? 3.5,
+        semTaxa: c?.semTaxa ?? Object.keys(j.porGateway || {}).filter(semTaxaPadrao) }))
+    } catch (e) { setMsg({ tipo: 'danger', txt: e.message }) }
+    setOcupado('')
+  }
+  const div = base && fatura && cfg ? dividirFatura(+fatura.valor, base, cfg) : null
+  async function lancar() {
+    setOcupado('Lançando…'); setMsg(null)
+    try {
+      await salvarCfgShopify(cfg)
+      if (await lancarDivisao(d.mes, div, usuario().nome)) { setMsg({ tipo: 'ok', txt: 'Fatura da Shopify dividida na DRE.' }); onSalvo() }
+    } catch (e) { setMsg({ tipo: 'danger', txt: /fechado/i.test(e.message) ? 'O mês está fechado.' : erroMsg(e) }) }
+    setOcupado('')
+  }
+  const setC = (k, v) => setCfg(c => ({ ...c, [k]: v }))
+  const alternarGw = g => setCfg(c => { const s = new Set(c.semTaxa || []); s.has(g) ? s.delete(g) : s.add(g); return { ...c, semTaxa: [...s] } })
+  const inp = { width: 70, padding: '2px 6px' }
+  return (
+    <div className="card">
+      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Fatura da Shopify</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
+        (a conta a pagar do Bling entra inteira em Sistemas; aqui sai dela a taxa por transação e os apps · um conjunto por mês, refeito a cada vez)</span></div>
+      <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+        <div>Fatura de {rotuloMes(d.mes)} no Bling: {fatura ? <><b>{brl(+fatura.valor)}</b> <span style={{ color: 'var(--gray-500)' }}>(vence {String(fatura.vencimento || '').slice(8, 10)}/{String(fatura.vencimento || '').slice(5, 7)} · {fatura.situacao})</span>
+          {!/pago/i.test(fatura.situacao || '') && <span className="pill warning" style={{ marginLeft: 4 }}>ainda não paga: o valor pode mudar com o câmbio</span>}</> : <span style={{ color: 'var(--danger)' }}>não achei a conta da Shopify (categoria Sistema) com competência no mês</span>}</div>
+        <div>Lançado: {lancado.length ? lancado.map(m => <span key={m.id} style={{ marginRight: 8 }}>{m.descricao.replace(PREFIXO_SHOPIFY + ': ', '')} <b>{brl(+m.valor)}</b></span>) : <span style={{ color: 'var(--gray-500)' }}>nada</span>}</div>
+        {!fechado && fatura && <div><button className="btn btn-primary btn-sm" onClick={buscar} disabled={!!ocupado}><RefreshCw size={12} /> Calcular pela Shopify</button></div>}
+        {ocupado && <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>{ocupado}</div>}
+        {base && cfg && <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div>Plano: <b>{base.plano || '?'}</b> · taxa por transação <input style={inp} value={cfg.pct} onChange={e => setC('pct', e.target.value)} />% · plano <input style={inp} value={cfg.planoUsd} onChange={e => setC('planoUsd', e.target.value)} /> USD/mês · IOF <input style={inp} value={cfg.iof} onChange={e => setC('iof', e.target.value)} />%
+            {base.ptax ? <span style={{ color: 'var(--gray-500)' }}> · PTAX {base.ptax.cotacao.toFixed(4).replace('.', ',')} ({base.ptax.data.slice(8, 10)}/{base.ptax.data.slice(5, 7)})</span> : <span style={{ color: 'var(--danger)' }}> · sem PTAX</span>}</div>
+          <div>Vendas do mês por forma de pagamento (marque as que pagam a taxa): {Object.entries(base.porGateway || {}).map(([g, v]) => <label key={g} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>
+            <input type="checkbox" checked={!(cfg.semTaxa || []).includes(g)} onChange={() => alternarGw(g)} /> {g}: {v.pedidos} pedidos, {brl(v.valor)}</label>)}</div>
+          {div && <div>Taxa por transação: {brl(div.vendas)} × {String(cfg.pct).replace('.', ',')}% + IOF = <b>{brl(div.taxa)}</b> · plano: {div.plano == null ? '—' : <b>{brl(div.plano)}</b>} · apps (o resto): {div.apps == null ? '— (informe o plano em USD)' : <b style={{ color: div.apps < 0 ? 'var(--danger)' : undefined }}>{brl(div.apps)}</b>}
+            {div.apps < 0 && <span style={{ color: 'var(--danger)' }}> (negativo: confira o % e o plano)</span>}</div>}
+          {div && !fechado && <div><button className="btn btn-ghost btn-sm" onClick={lancar} disabled={!!ocupado || div.apps == null || !(+cfg.pct >= 0)}><Save size={12} /> Lançar: taxa {brl(div.taxa)} e apps {brl(Math.max(0, div.apps || 0))} saem de Sistemas</button></div>}
+        </div>}
       </div>
       {msg && <div className={`alert-banner ${msg.tipo}`} style={{ margin: 10 }}>{msg.txt}</div>}
     </div>
@@ -1060,7 +1121,7 @@ function TelaPassos({ d, onSalvo, irPara }) {
     { id: 'midia', t: 'Meta e Google pela planilha da agência', auto: manuaisDe(/^vm\.midia$/).length > 0, aba: 'manuais', det: `${manuaisDe(/^vm\.midia$/).length} lançamento(s) de mídia`,
       como: 'Manuais › "+ Meta (planilha da agência)" e "+ Google (planilha da agência)" com o investimento do mês.' },
     { id: 'taxas', t: 'Taxas descontadas na venda (Mercado Pago, Pagar.me, Shopify, checkout)', auto: manuaisDe(/^vc\.cartao$/).length > 0, aba: 'manuais', det: `${manuaisDe(/^vc\.cartao$/).length} lançamento(s) de taxas`,
-      como: 'Mercado Pago: vem sozinho ao importar o relatório de Vendas (Importar e classificar › Faturamento das plataformas); Balcão e Ativação já trazem as taxas na comissão e o Mercado Livre, pela planilha dele. Não lance a fatura do Mercado Pago: ela mistura tudo isso. Pagar.me: Manuais › Taxas do Pagar.me (buscar na API ou importar o relatório de cobranças). Shopify Payments e checkout abandonado: um lançamento manual para cada.' },
+      como: 'Mercado Pago: vem sozinho ao importar o relatório de Vendas (Importar e classificar › Faturamento das plataformas); Balcão e Ativação já trazem as taxas na comissão e o Mercado Livre, pela planilha dele. Não lance a fatura do Mercado Pago: ela mistura tudo isso. Pagar.me: Manuais › Taxas do Pagar.me (buscar na API ou importar o relatório de cobranças). Shopify: Manuais › Fatura da Shopify (taxa por transação e apps saem de Sistemas).' },
     { id: 'anuidades', t: 'Anuidades ÷ 12 e acertos sem caixa', aba: 'manuais', det: `${d.manuais.length} lançamento(s) manuais no mês`,
       como: 'Manuais › Fidelimax (4.190 ÷ 12) e acertos como o da Dark Store. Marque quando conferir.' },
     { grupo: '4. CMV' },

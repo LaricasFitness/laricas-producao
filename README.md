@@ -92,6 +92,11 @@ Uma tela por mês, abas na ordem do fechamento:
   `PAGARME_SECRET_KEY` na Vercel) e mostra a estimativa pela tabela de taxas; o relatório de cobranças (.csv) é a reserva,
   calculado pela tabela (MDR por bandeira/parcelas + R$ 0,15 processamento + R$ 0,15 antifraude; Pix 0,5%; boleto R$ 3,19).
   Um lançamento por mês em `dre_manuais` (vc.cartao), refeito a cada vez.
+- **Fatura da Shopify** (Manuais, `src/lib/shopifyFatura.js`): a conta a pagar da Shopify (Sistema, em USD no cartão) entra
+  inteira em Sistemas; o quadro tira dela a taxa por transação (vendas por gateway externo do mês × % do plano + IOF, pela
+  API: `api/shopify-faturamento.mjs?taxa=1`) para Cartão e meios de pagamento e os apps (fatura − taxa − plano em USD ×
+  PTAX do Banco Central × IOF) para Ferramentas de marketing. % do plano, plano em USD, IOF e gateways sem taxa ficam em
+  `configuracoes.shopify_fatura`. Três lançamentos por mês em `dre_manuais` ("Shopify: fatura…"), refeitos a cada vez.
 - **Fretes** (`dre_fretes`, `dre_laricas_3.sql`, leitura em `src/lib/fretes.js`): extrato analítico da fatura dos
   Correios (.csv; ou da prévia de fatura, para fechar o mês antes do dia 20: a fatura fechada substitui a prévia, pela
   chave etiqueta + serviço, sem duplicar), Order Report da Lalamove e relatório de envios do Melhor Envio (.xlsx), cada envio no mês da
