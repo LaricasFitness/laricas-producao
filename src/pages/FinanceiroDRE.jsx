@@ -5,6 +5,7 @@ import {
   GRUPOS, NOME_GRUPO, CANAIS, carregarMes, montar, calcular, ponte, classificar, regraDe, totalPedidos, mesAnterior,
   parcelaDoMes, fimRateio, custoMarketing, TIPOS_MKT, conciliacaoCMV, ultimoDia, sinalCaixa, custoMkt,
   PROVA_DESDE, ITENS_PROVA, prova, abertoEm, correiosAPagarEm, pelaPlanilha,
+  REPASSE_SEMANAL, aReceberSemanal, variacaoCarteiras, repassesPagarme,
 } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import FinanceiroAno from './FinanceiroAno'
@@ -253,6 +254,13 @@ function ProvaCompetencia({ d, fechado }) {
     } catch (e) { setMsg({ tipo: 'danger', txt: /dre_balanco/.test(e.message || '') ? 'Aplique o dre_laricas_5.sql no Supabase.' : erroMsg(e) }) }
   }
   useEffect(() => { if (d.mes >= PROVA_DESDE) carregar() }, [d.mes])   // eslint-disable-line react-hooks/exhaustive-deps
+  // calcula sozinho ao abrir: mês aberto com saldo automático faltando ou calculado há mais de 1 dia
+  const autoFeito = useRef('')
+  useEffect(() => {
+    if (!bal || fechado || autoFeito.current === d.mes) return
+    const velho = id => { const b = bal.find(x => x.item === id); return !b || !b.detalhe?.calculado_em || Date.now() - Date.parse(b.detalhe.calculado_em) > 864e5 }
+    if (ITENS_PROVA.some(it => it.auto && it.calc && velho(it.id)) || velho('pagar:bling') || velho('receber:bling')) { autoFeito.current = d.mes; calcularAuto() }
+  }, [bal, fechado, d.mes])   // eslint-disable-line react-hooks/exhaustive-deps
   if (d.mes < PROVA_DESDE) return <div className="card card-pad" style={{ fontSize: 13, color: 'var(--gray-600)' }}><b>Prova da competência:</b> começa em {rotuloMes(PROVA_DESDE)} (precisa dos saldos a receber e das carteiras no fim do mês anterior).</div>
   if (!bal) return <div className="card card-pad"><RefreshCw size={13} className="spin" /> Prova da competência…</div>
   const p = prova(d, bal, balAnt, correios, mm)
@@ -267,49 +275,82 @@ function ProvaCompetencia({ d, fechado }) {
     } catch (e) { setMsg({ tipo: 'danger', txt: erroMsg(e) }) }
     setOcupado('')
   }
-  async function calcularBling() {
+  // Todos os saldos automáticos: Bling (a pagar e a receber de revenda), repasses semanais dos deliverys,
+  // Pagar.me (API) e carteiras pré-pagas. Roda sozinho ao abrir o mês (aberto) se faltar ou tiver mais de 1 dia.
+  async function calcularAuto() {
     setMsg(null)
+    const hoje = new Date().toISOString().slice(0, 10), mais1 = s => new Date(Date.parse(s) + 864e5).toISOString().slice(0, 10)
+    const agora = new Date().toISOString(), por = usuario().nome || null, rows = [], avisos = []
+    const linha = (item, saldo_ini, saldo, detalhe) => rows.push({ mes: d.mes, item, saldo_ini, saldo, origem: 'auto', por, em: agora, detalhe: { ...detalhe, calculado_em: agora } })
+    // repasses do mês seguinte ainda não caíram: o fim do mês fica provisório até ~10 dias depois
+    const provisorio = hoje < new Date(Date.parse(fim) + 10 * 864e5).toISOString().slice(0, 10)
     try {
-      const hoje = new Date().toISOString().slice(0, 10), mais1 = s => new Date(Date.parse(s) + 864e5).toISOString().slice(0, 10)
-      const rows = []
       for (const tipo of ['pagar', 'receber']) {
         setOcupado(`Lendo no Bling as contas a ${tipo} pagas depois de ${dt(fimAnt)}…`)
         // pagas depois de cada data = estavam em aberto nela (o Bling filtra pela data de pagamento)
         const pagasIni = await chamarFin({ acao: 'pagas', tipo, de: mais1(fimAnt), ate: hoje })
         const pagasFim = await chamarFin({ acao: 'pagas', tipo, de: mais1(fim), ate: hoje })
         const [i, f] = await Promise.all([abertoEm(tipo, fimAnt, pagasIni.contas.map(c => c.id)), abertoEm(tipo, fim, pagasFim.contas.map(c => c.id))])
-        rows.push({ mes: d.mes, item: `${tipo}:bling`, saldo_ini: i.saldo, saldo: f.saldo, origem: 'auto', por: usuario().nome || null, em: new Date().toISOString(),
-          detalhe: { contas_ini: i.n, contas_fim: f.n, parciais: i.parciais + f.parciais, calculado_em: new Date().toISOString() } })
+        linha(`${tipo}:bling`, i.saldo, f.saldo, { contas_ini: i.n, contas_fim: f.n, parciais: i.parciais + f.parciais })
       }
-      const { error } = await supabase.from('dre_balanco').upsert(rows, { onConflict: 'mes,item' })
-      if (error) throw error
+    } catch (e) { avisos.push(`Bling: ${erroMsg(e)}`) }
+    try {
+      setOcupado('Repasses dos deliverys…')
+      const [si, sf] = await Promise.all([aReceberSemanal(fimAnt), aReceberSemanal(fim)])
+      for (const id of Object.keys(REPASSE_SEMANAL)) linha(id, si[id].saldo, sf[id].saldo, { repasses_ini: si[id].repasses, repasses_fim: sf[id].repasses, provisorio })
+      setOcupado('Carteiras…')
+      for (const [id, x] of Object.entries(await variacaoCarteiras(d.mes))) linha(id, 0, x.variacao, x)
+    } catch (e) { avisos.push(erroMsg(e)) }
+    try {
+      setOcupado('Recebíveis do Pagar.me…')
+      const [pm, rep] = await Promise.all([chamarFin({ acao: 'pagarmeLiquido', de: d.mes + '-01', ate: mais1(fim) }), repassesPagarme(d.mes)])
+      linha('receber:pagarme', 0, Math.round((pm.liquido - rep) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: rep })
+    } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
+    try {
+      if (rows.length) { const { error } = await supabase.from('dre_balanco').upsert(rows, { onConflict: 'mes,item' }); if (error) throw error }
       await carregar()
-    } catch (e) { setMsg({ tipo: 'danger', txt: erroMsg(e) }) }
+    } catch (e) { avisos.push(erroMsg(e)) }
+    if (avisos.length) setMsg({ tipo: 'danger', txt: avisos.join(' · ') })
     setOcupado('')
   }
   const v = x => x == null ? <span style={{ color: 'var(--gray-400)' }}>—</span> : brl(x)
-  const ok = p.naoExplicado != null && Math.abs(p.naoExplicado) < 1
+  const ok = p.naoExplicado != null && Math.abs(p.naoExplicado) <= p.margem
+  const provisorio = p.itens.some(it => it.detalhe?.provisorio)
   return (
     <div className="card">
-      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}>
-        <b>Prova da competência</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
-          (lucro por competência − resultado de caixa = o que ficou pendente. Cada saldo é conferido fora da DRE; o que sobrar é erro na competência)</span>
+      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)', fontSize: 12, color: 'var(--gray-600)' }}>
+        <b style={{ fontSize: 14, color: 'inherit' }}>Prova da competência</b>
+        <div style={{ marginTop: 4 }}>
+          <b>Para que serve:</b> provar que o lucro por competência está certo. Ele é diferente do resultado de caixa porque parte do que foi
+          vendido ainda não caiu no banco, parte do que foi gasto ainda não foi pago e o estoque mudou. Cada uma dessas pendências é medida
+          por fora da DRE (Bling, repasses que caíram depois, Pagar.me, estoque contado).
+        </div>
+        <div style={{ marginTop: 4 }}>
+          <b>Resultado esperado:</b> "Não explicado" perto de zero (até {brl(p.margem)}, 1% da receita bruta: a semana de repasse que cruza o
+          fim do mês é dividida por dias). Se passar disso, tem erro na competência: venda lançada a mais ou a menos, despesa no mês errado ou
+          CMV errado. Abra a ponte abaixo e procure a linha cuja diferença não bate com a variação do saldo dela.
+        </div>
       </div>
       <div className="kpi-row" style={{ padding: 10 }}>
         <div className="kpi neutral"><div className="kpi-label">Lucro por competência</div><div className="kpi-value">{brl(p.ll)}</div></div>
         <div className="kpi neutral"><div className="kpi-label">Resultado de caixa (sem transferências e aportes)</div><div className="kpi-value">{brl(p.resOper)}</div></div>
         <div className="kpi neutral"><div className="kpi-label">Diferença a explicar</div><div className="kpi-value">{brl(p.alvo)}</div></div>
         <div className={`kpi ${p.naoExplicado == null ? 'neutral' : ok ? 'ok' : 'danger'}`}><div className="kpi-label">Não explicado</div>
-          <div className="kpi-value">{p.naoExplicado == null ? '—' : ok ? '✓ 0,00' : brl(p.naoExplicado)}</div>
-          <div className="kpi-detail">{p.naoExplicado == null ? `faltam ${p.faltam.length} saldo(s)` : ok ? 'competência provada' : 'erro em algum lugar da competência'}</div></div>
+          <div className="kpi-value">{p.naoExplicado == null ? '—' : (ok ? '✓ ' : '') + brl(p.naoExplicado)}</div>
+          <div className="kpi-detail">{p.naoExplicado == null ? `faltam ${p.faltam.length} saldo(s): ${p.faltam.map(x => x.nome.split(':')[0]).join(', ')}`
+            : ok ? `competência provada${provisorio ? ' (provisório: repasses do mês seguinte ainda caindo)' : ''}` : `acima da margem de ${brl(p.margem)}: erro na competência`}</div></div>
       </div>
       <div className="tbl-wrap"><table>
         <thead><tr><th>Saldo</th><th style={{ textAlign: 'right' }}>Fim de {rotuloMes(ant)}</th><th style={{ textAlign: 'right' }}>Fim de {rotuloMes(d.mes)}</th><th style={{ textAlign: 'right' }}>Explica</th></tr></thead>
         <tbody>
           {p.itens.map(it => <tr key={it.id}>
             <td>{it.nome} {it.auto ? <span className="pill neutral">automático</span> : <span style={{ fontSize: 11, color: 'var(--gray-500)' }}><br />{it.onde}</span>}
-              {it.detalhe?.contas_fim != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · {it.detalhe.contas_ini} → {it.detalhe.contas_fim} contas{it.detalhe.parciais ? ` (${it.detalhe.parciais} com pagamento parcial: valor cheio)` : ''}</span>}</td>
-            <td style={{ textAlign: 'right' }}>{it.auto || fechado || form[it.id]?.iniTravado ? v(it.ini)
+              {it.detalhe?.provisorio && <span className="pill warning" style={{ marginLeft: 4 }}>provisório</span>}
+              {it.calc && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}><br />{it.calc}</span>}
+              {it.detalhe?.contas_fim != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · {it.detalhe.contas_ini} → {it.detalhe.contas_fim} contas{it.detalhe.parciais ? ` (${it.detalhe.parciais} com pagamento parcial: valor cheio)` : ''}</span>}
+              {it.detalhe?.liquido != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · líquido {brl(it.detalhe.liquido)} ({it.detalhe.recebiveis} recebíveis) − repasses {brl(it.detalhe.repasses)}</span>}
+              {it.detalhe?.recargas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · recargas {brl(it.detalhe.recargas)} − consumo {brl(it.detalhe.consumo)}</span>}</td>
+            <td style={{ textAlign: 'right' }}>{it.variacao ? <span style={{ fontSize: 11, color: 'var(--gray-500)' }}>variação →</span> : it.auto || fechado || form[it.id]?.iniTravado ? v(it.ini)
               : <input className="form-input" style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={form[it.id]?.ini ?? ''} onChange={e => setForm(f => ({ ...f, [it.id]: { ...f[it.id], ini: e.target.value } }))} />}</td>
             <td style={{ textAlign: 'right' }}>{it.auto || fechado ? v(it.fim)
               : <input className="form-input" style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={form[it.id]?.fim ?? ''} onChange={e => setForm(f => ({ ...f, [it.id]: { ...f[it.id], fim: e.target.value } }))} />}</td>
@@ -323,14 +364,14 @@ function ProvaCompetencia({ d, fechado }) {
       </table></div>
       {p.ajuste ? <div style={{ padding: '6px 14px', fontSize: 12, color: 'var(--warning, #b45309)' }}>Ajustes de saldo no Bling neste mês: {brl(p.ajuste)} (fora da conta: não é resultado nem pendência).</div> : null}
       {!fechado && <div style={{ display: 'flex', gap: 8, padding: 10, flexWrap: 'wrap' }}>
-        <button className="btn btn-primary btn-sm" onClick={salvarManuais} disabled={!!ocupado}><Save size={13} /> Salvar saldos</button>
-        <button className="btn btn-ghost btn-sm" onClick={calcularBling} disabled={!!ocupado}><RefreshCw size={13} className={ocupado ? 'spin' : ''} /> Calcular a pagar e a receber no Bling</button>
+        {ITENS_PROVA.some(it => !it.auto) && <button className="btn btn-primary btn-sm" onClick={salvarManuais} disabled={!!ocupado}><Save size={13} /> Salvar saldos</button>}
+        <button className="btn btn-ghost btn-sm" onClick={calcularAuto} disabled={!!ocupado}><RefreshCw size={13} className={ocupado ? 'spin' : ''} /> Recalcular os automáticos</button>
         {ocupado && <span style={{ fontSize: 12 }}>{ocupado}</span>}
       </div>}
       {msg && <div className={`alert-banner ${msg.tipo}`} style={{ margin: 10 }}>{msg.txt}</div>}
       <div style={{ padding: '0 14px 10px', fontSize: 11, color: 'var(--gray-500)' }}>
-        Se sobrar diferença: abra a ponte abaixo e procure a linha cuja diferença não bate com a variação do saldo correspondente
-        (ex.: receitas do delivery × variação do a receber do iFood). Venda lançada a mais, despesa esquecida ou CMV errado aparecem aqui.
+        Os automáticos se recalculam sozinhos ao abrir o mês (uma vez por dia). O fim do mês fica provisório até uns 10 dias depois,
+        quando os repasses semanais da última semana caem no banco e entram no Bling (Atualizar do Bling).
       </div>
     </div>
   )
@@ -1125,8 +1166,8 @@ function TelaPassos({ d, onSalvo, irPara }) {
       como: 'Auditoria › Extratos dos bancos × Bling: abra a conta com diferença e veja as linhas "Só no banco" (lançar no Bling) e "Só no Bling" (conferir ou apagar no Bling). Fatura de cartão e repasses semanais aparecem dos dois lados quando a soma não fecha. Depois de corrigir no Bling, Atualizar do Bling de novo.' },
     { id: 'saldos', t: 'Saldos dos bancos batem com o Bling', auto: bancosOk, aba: 'auditoria', det: bancosOk ? 'todas as contas conferem' : 'lance os saldos do fim do mês e do anterior',
       como: 'Os saldos do fim do mês vêm do extrato importado no passo acima (Auditoria › saldos por conta). Conta sem arquivo: digite o saldo do extrato do último dia. Se não bater, o passo de cima mostra o lançamento que falta.' },
-    ...(d.mes >= PROVA_DESDE ? [{ id: 'prova', t: 'Prova da competência: "não explicado" = 0', aba: 'auditoria', det: 'saldos a receber e das carteiras no fim do mês + cálculo no Bling',
-      como: 'Auditoria › Prova da competência: lance o a receber de cada plataforma e o saldo das carteiras no último dia do mês (o do mês anterior já vem), clique em "Calcular a pagar e a receber no Bling" e salve. Se sobrar diferença, ela aponta um erro na competência: procure na ponte. Marque quando zerar.' }] : []),
+    ...(d.mes >= PROVA_DESDE ? [{ id: 'prova', t: 'Prova da competência: "não explicado" = 0', aba: 'auditoria', det: 'os saldos se calculam sozinhos; "não explicado" dentro da margem de 1% da receita',
+      como: 'Auditoria › Prova da competência: os saldos se calculam sozinhos ao abrir (Bling, repasses que caíram depois do fim do mês, Pagar.me, carteiras e estoque). Espere uns 10 dias depois do fim do mês e faça Atualizar do Bling, para os repasses da última semana entrarem. Resultado esperado: "não explicado" dentro da margem. Se passar, procure na ponte a linha cuja diferença não bate com a variação do saldo dela. Marque quando estiver dentro.' }] : []),
     { id: 'ponte', t: 'Revisar a ponte competência → caixa e a DRE', aba: 'auditoria', det: `lucro por competência ${brl(c.ll)} · resultado de caixa ${brl(p.resCx)}`,
       como: 'Auditoria › abra as linhas com diferença grande e veja se o motivo faz sentido. Depois olhe a DRE linha a linha. Marque quando estiver ok.' },
   ]

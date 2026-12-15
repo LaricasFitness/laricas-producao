@@ -26,6 +26,7 @@
 // POST {acao:'pagas', tipo:'pagar'|'receber', de, ate}  contas pagas no período (prova da competência).
 // POST {acao:'melhorenvio', mes}  etiquetas do mês no Melhor Envio (API, MELHORENVIO_TOKEN).
 // POST {acao:'pagarme', mes}  taxas reais do mês no Pagar.me (recebíveis) e cobranças pagas (API, PAGARME_SECRET_KEY).
+// POST {acao:'pagarmeLiquido', de, ate}  líquido (valor − taxas) dos recebíveis criados de `de` até antes de `ate`.
 // POST {acao:'lalamove', mes}  corridas da Lalamove chamadas pelo sistema no mês (lalamove_corridas).
 //
 // Escopos do app do Bling: Caixas e Bancos, Contas a Pagar, Contas a Receber,
@@ -375,6 +376,28 @@ async function taxasPagarme(mes) {
     cobrancasComTaxa: cobrancasComTaxa.size, cobrancas }
 }
 
+// Líquido dos recebíveis criados num período (de 00:00 até antes de `ate`): amount − taxas, em reais. Prova da
+// competência: variação do a receber no Pagar.me = líquido criado no mês − o que caiu no banco no mês.
+async function liquidoPagarme(de, ate) {
+  let cursor = '', pagina = 1, paginas = 0, liquido = 0, n = 0
+  const vistos = new Set()
+  do {
+    const q = new URLSearchParams({ created_since: de, created_until: ate, size: '1000' })
+    if (cursor) q.set('forward_cursor', cursor); else if (pagina > 1) q.set('page', String(pagina))
+    const j = await pagarme(`payables?${q}`)
+    const novos = (j.data || []).filter(p => !vistos.has(String(p.id)))
+    for (const p of novos) {
+      vistos.add(String(p.id)); n++
+      liquido += (Number(p.amount) || 0) - (Number(p.fee) || 0) - (Number(p.anticipation_fee) || 0) - (Number(p.fraud_coverage_fee) || 0)
+    }
+    const prox = j.paging?.forward_cursor || ''
+    const temMais = novos.length && (prox ? prox !== cursor : !!j.paging?.next)
+    if (prox) cursor = prox; else pagina++
+    if (!temMais) break
+  } while (++paginas < 50)
+  return { de, ate, recebiveis: n, liquido: Math.round(liquido) / 100 }
+}
+
 // Lojas do Bling cujos pedidos são produto para marketing (o nome da loja decide)
 const LOJAS_MKT = [[/bonifica/i, 'bonificacao'], [/premia/i, 'premiacao'], [/degusta/i, 'degustacao'], [/marketing/i, 'marketing']]
 // Shopify: pedido em que o cliente pagou no máximo metade dos produtos (voucher de influenciador/presente).
@@ -477,6 +500,12 @@ export default async function handler(req, res) {
       if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel (dashboard do Pagar.me › Desenvolvimento › Chaves › chave secreta sk_...).', semChave: true })
       return res.status(200).json(await taxasPagarme(mes))
     }
+    if (acao === 'pagarmeLiquido') {
+      const de = String(req.body.de || ''), ate = String(req.body.ate || '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
+      if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel.', semChave: true })
+      return res.status(200).json(await liquidoPagarme(de, ate))
+    }
     if (acao === 'pagas') {
       // contas a pagar (ou a receber) PAGAS entre duas datas: as que estavam em aberto no fim de um mês e foram
       // pagas depois. Junto com as que continuam em aberto, dá o saldo a pagar/receber de qualquer data passada.
@@ -486,7 +515,10 @@ export default async function handler(req, res) {
       const db = banco(), tk = await tokenBling(db)
       const contas = [], vistos = new Set()
       for (let pg = 1; pg <= 40; pg++) {
-        const d = (await bling(tk, `/contas/${tipo}?${qs({ pagina: pg, limite: 100, dataPagamentoInicial: de, dataPagamentoFinal: ate })}`))?.data || []
+        // contas a pagar filtram por dataPagamento*; contas a receber usam tipoFiltroData=R (data de recebimento) com
+        // dataInicial/dataFinal. Mandar dataPagamento* no receber era ignorado e voltava todas as contas.
+        const filtro = tipo === 'pagar' ? { dataPagamentoInicial: de, dataPagamentoFinal: ate } : { tipoFiltroData: 'R', dataInicial: de, dataFinal: ate }
+        const d = (await bling(tk, `/contas/${tipo}?${qs({ pagina: pg, limite: 100, ...filtro })}`))?.data || []
         let novos = 0
         for (const c of d) if (!vistos.has(String(c.id))) { vistos.add(String(c.id)); novos++; contas.push({ id: String(c.id), valor: Number(c.valor) || 0, situacao: Number(c.situacao) || null }) }
         if (d.length < 100 || !novos) break

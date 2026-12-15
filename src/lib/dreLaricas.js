@@ -387,17 +387,17 @@ export function conciliacaoCMV(d) {
 // Cada saldo vem de fora da DRE; o que sobra ("não explicado") é erro em algum lugar da competência.
 export const PROVA_DESDE = '2026-11'
 export const ITENS_PROVA = [
-  { id: 'receber:ifood', nome: 'iFood: a receber', lado: 1, onde: 'Portal do Parceiro › Financeiro › repasses futuros (todas as lojas)' },
-  { id: 'receber:99food', nome: '99 Food: a receber', lado: 1, onde: 'Portal 99 Food › Financeiro › a receber' },
-  { id: 'receber:keeta', nome: 'Keeta: a receber', lado: 1, onde: 'Keeta Merchant › Finanças › a receber' },
-  { id: 'receber:anotaai', nome: 'Anota.AI: a receber', lado: 1, onde: 'Anota.AI › Financeiro › a receber' },
-  { id: 'receber:pagarme', nome: 'Pagar.me: a receber', lado: 1, onde: 'Dashboard Pagar.me › Recebíveis › saldo a receber (+ saldo disponível não sacado)' },
+  // calc: como o sistema calcula sozinho (ver calcularSaldosProva). Sem calc: digitado (onde).
+  { id: 'receber:ifood', nome: 'iFood: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
+  { id: 'receber:99food', nome: '99 Food: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
+  { id: 'receber:keeta', nome: 'Keeta: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
+  { id: 'receber:anotaai', nome: 'Anota.AI: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
+  { id: 'receber:pagarme', nome: 'Pagar.me: a receber', lado: 1, auto: true, variacao: true, calc: 'variação no mês: líquido dos recebíveis criados (API do Pagar.me) − repasses que caíram no banco' },
   { id: 'receber:mercadopago', nome: 'Mercado Pago e Mercado Livre: a liberar', lado: 1, onde: 'Mercado Pago › Seu dinheiro › a liberar (+ saldo disponível não transferido)' },
   { id: 'receber:rits', nome: 'Clube (Rits Pay): a receber', lado: 1, onde: 'Rits Pay › Financeiro › a receber' },
   { id: 'receber:bling', nome: 'Revenda e venda direta: a receber (Bling)', lado: 1, auto: true },
-  { id: 'carteira:lalamove', nome: 'Lalamove: saldo da carteira', lado: 1, onde: 'Lalamove Business › Carteira (saldo)' },
-  { id: 'carteira:melhorenvio', nome: 'Melhor Envio: saldo da carteira', lado: 1, onde: 'Melhor Envio › Carteira (saldo)' },
-  { id: 'carteira:midia', nome: 'Meta e Google: crédito − fatura em aberto', lado: 1, onde: 'Gerenciador de anúncios › Faturamento (negativo se há valor a pagar)' },
+  { id: 'carteira:lalamove', nome: 'Lalamove: saldo da carteira', lado: 1, auto: true, variacao: true, calc: 'variação no mês: recargas pagas − corridas do relatório' },
+  { id: 'carteira:melhorenvio', nome: 'Melhor Envio: saldo da carteira', lado: 1, auto: true, variacao: true, calc: 'variação no mês: recargas pagas − etiquetas do relatório' },
   { id: 'estoque', nome: 'Estoque contado (matéria-prima, embalagem e revenda)', lado: 1, auto: true },
   { id: 'estoque:mm', nome: 'Display e filme da Wafer guardados na MM (pagos, viram custo a cada lote)', lado: 1, auto: true },
   { id: 'antecipadas', nome: 'Despesas antecipadas (rateios a apropriar)', lado: 1, auto: true },
@@ -429,6 +429,53 @@ export async function abertoEm(tipo, data, pagasDepois) {
     lista.push(c)
   }
   return { saldo: Math.round(lista.reduce((t, c) => t + +c.valor, 0) * 100) / 100, n: lista.length, parciais: lista.filter(c => /parcial/i.test(c.situacao || '')).length }
+}
+
+// ── Saldos automáticos da prova ──────────────────────────────────────────────
+// Deliverys com repasse semanal: o repasse pago no dia D cobre as vendas de D−9 a D−3 (segunda a domingo da semana
+// anterior, pago na quarta). O a receber no fim de um dia X = repasses pagos depois de X que cobrem vendas até X;
+// a semana que cruza o fim do mês entra pela proporção de dias (estimativa). Fonte: caixa do Bling (dinheiro que
+// de fato entrou), independente da receita, que vem do relatório de cada plataforma.
+export const REPASSE_SEMANAL = {
+  'receber:ifood': /^ifood$/i, 'receber:99food': /^99 ?food$/i, 'receber:keeta': /^keeta$/i, 'receber:anotaai': /^anota\.?ai$/i,
+}
+const somaDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+export async function aReceberSemanal(data) {
+  const ls = await buscarTudo(() => supabase.from('dre_caixa_lancamentos').select('data, categoria, valor, tipo')
+    .gt('data', data).lte('data', somaDias(data, 16)).eq('tipo', 'receita').order('data'))
+  const out = {}
+  for (const [id, re] of Object.entries(REPASSE_SEMANAL)) {
+    let saldo = 0, n = 0
+    for (const l of ls.filter(x => re.test((x.categoria || '').trim()))) {
+      const ini = somaDias(l.data, -9), dias = Math.round((Date.parse(data) - Date.parse(ini)) / 864e5) + 1
+      const parte = Math.max(0, Math.min(7, dias)) / 7
+      if (parte > 0) { saldo += parte * +l.valor; n++ }
+    }
+    out[id] = { saldo: Math.round(saldo * 100) / 100, repasses: n }
+  }
+  return out
+}
+// Carteiras pré-pagas: a competência lança o consumo (relatório da transportadora, dre_fretes) e o caixa, a recarga.
+// Variação da carteira no mês = recargas pagas − consumo.
+export const CARTEIRAS = { 'carteira:lalamove': { re: /lalamove/i, origem: 'lalamove' }, 'carteira:melhorenvio': { re: /melhor ?envio/i, origem: 'melhorenvio' } }
+export async function variacaoCarteiras(mes) {
+  const ini = mes + '-01', fim = ultimoDia(mes)
+  const [cx, fr] = await Promise.all([
+    buscarTudo(() => supabase.from('dre_caixa_lancamentos').select('nome, valor, tipo').gte('data', ini).lte('data', fim).eq('tipo', 'despesa').order('data')),
+    buscarTudo(() => supabase.from('dre_fretes').select('origem, valor').eq('mes', mes).order('data')),
+  ])
+  const out = {}
+  for (const [id, c] of Object.entries(CARTEIRAS)) {
+    const recargas = cx.filter(l => c.re.test(l.nome || '')).reduce((t, l) => t + +l.valor, 0)
+    const consumo = fr.filter(f => f.origem === c.origem).reduce((t, f) => t + +f.valor, 0)
+    out[id] = { recargas: Math.round(recargas * 100) / 100, consumo: Math.round(consumo * 100) / 100, variacao: Math.round((recargas - consumo) * 100) / 100 }
+  }
+  return out
+}
+// Pagar.me: variação do a receber no mês = líquido dos recebíveis criados no mês (API) − repasses que caíram no banco
+export async function repassesPagarme(mes) {
+  const ls = await buscarTudo(() => supabase.from('dre_caixa_lancamentos').select('nome, valor, tipo').gte('data', mes + '-01').lte('data', ultimoDia(mes)).eq('tipo', 'receita').order('data'))
+  return Math.round(ls.filter(l => /pagar\.?me/i.test(l.nome || '')).reduce((t, l) => t + +l.valor, 0) * 100) / 100
 }
 
 // Correios a pagar numa data: envios até a data cuja fatura vence depois dela (ou ainda sem vencimento)
@@ -470,5 +517,7 @@ export function prova(d, bal, balAnt, correios, mm) {
   const alvo = c.ll - resOper
   const explicado = itens.reduce((t, x) => t + (x.efeito || 0), 0) + estimativas.reduce((t, x) => t + x.efeito, 0)
   const faltam = itens.filter(x => x.efeito == null)
-  return { ll: c.ll, resCx, foraCx, ajuste, resOper, alvo, itens, estimativas, explicado, naoExplicado: faltam.length ? null : alvo - explicado, faltam }
+  // margem: a semana de repasse que cruza o fim do mês entra por proporção de dias, e as embalagens são estimadas
+  const margem = Math.max(1, Math.round(c.bruta) / 100)
+  return { ll: c.ll, resCx, foraCx, ajuste, resOper, alvo, itens, estimativas, explicado, naoExplicado: faltam.length ? null : alvo - explicado, faltam, margem }
 }
