@@ -13,7 +13,7 @@ import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes, chaveCanonicaCorreios, ehPreviaCorreios } from '../lib/fretes'
 import { lerDetalhesBling } from '../lib/canaisBling'
-import { PREFIXO as PREFIXO_SHOPIFY, pctDoPlano, semTaxaPadrao, lerConfig as lerCfgShopify, salvarConfig as salvarCfgShopify, dividirFatura, lancarDivisao } from '../lib/shopifyFatura'
+import { PREFIXO as PREFIXO_SHOPIFY, pctDoPlano, semTaxaPadrao, lerConfig as lerCfgShopify, salvarConfig as salvarCfgShopify, dividirFatura, lancarDivisao, precisaReajustar, reajustarDivisao } from '../lib/shopifyFatura'
 import { lerRelatorioPagarme, resumirPorMes, lancarTaxaPagarme, TAXAS_PAGARME } from '../lib/pagarme'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
@@ -836,8 +836,18 @@ function FaturaShopify({ d, fechado, onSalvo }) {
   const [cfg, setCfg] = useState(null)
   const [msg, setMsg] = useState(null)
   const [ocupado, setOcupado] = useState('')
-  useEffect(() => { lerCfgShopify().then(setCfg) }, [])
   const lancado = (d.manuais || []).filter(m => m.descricao.startsWith(PREFIXO_SHOPIFY))
+  // fatura paga com outro valor (câmbio do dia) depois do lançamento: refaz a divisão sozinho (mês aberto)
+  useEffect(() => {
+    lerCfgShopify().then(async c => {
+      setCfg(c)
+      if (fechado || !fatura || !lancado.length || !precisaReajustar(c, d.mes, fatura.valor)) return
+      try {
+        const r = await reajustarDivisao(d.mes, +fatura.valor, usuario().nome)
+        if (r) { setMsg({ tipo: 'ok', txt: `A fatura da Shopify mudou de ${brl(r.antes)} para ${brl(r.depois)}${/pago/i.test(fatura.situacao || '') ? ' (paga)' : ''}: divisão refeita. Taxa ${brl(r.taxa)} e plano ${brl(r.plano)} ficam; a diferença de câmbio foi para os apps (${brl(Math.max(0, r.apps))}).` }); setCfg(await lerCfgShopify()); onSalvo() }
+      } catch (e) { setMsg({ tipo: 'danger', txt: 'Não consegui refazer a divisão da fatura: ' + erroMsg(e) }) }
+    })
+  }, [d.mes, fatura?.valor, fechado])   // eslint-disable-line react-hooks/exhaustive-deps
   async function buscar() {
     setOcupado('Buscando os pedidos do mês na Shopify…'); setMsg(null)
     try {
@@ -847,7 +857,7 @@ function FaturaShopify({ d, fechado, onSalvo }) {
       if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`)
       setBase(j)
       // primeira vez: % pelo plano e gateways manuais fora
-      setCfg(c => ({ pct: c?.pct ?? pctDoPlano(j.plano) ?? '', planoUsd: c?.planoUsd ?? '', iof: c?.iof ?? 3.5,
+      setCfg(c => ({ ...(c || {}), pct: c?.pct ?? pctDoPlano(j.plano) ?? '', planoUsd: c?.planoUsd ?? '', iof: c?.iof ?? 3.5,
         semTaxa: c?.semTaxa ?? Object.keys(j.porGateway || {}).filter(semTaxaPadrao) }))
     } catch (e) { setMsg({ tipo: 'danger', txt: e.message }) }
     setOcupado('')
@@ -857,7 +867,7 @@ function FaturaShopify({ d, fechado, onSalvo }) {
     setOcupado('Lançando…'); setMsg(null)
     try {
       await salvarCfgShopify(cfg)
-      if (await lancarDivisao(d.mes, div, usuario().nome)) { setMsg({ tipo: 'ok', txt: 'Fatura da Shopify dividida na DRE.' }); onSalvo() }
+      if (await lancarDivisao(d.mes, div, usuario().nome, +fatura.valor)) { setMsg({ tipo: 'ok', txt: 'Fatura da Shopify dividida na DRE.' }); onSalvo() }
     } catch (e) { setMsg({ tipo: 'danger', txt: /fechado/i.test(e.message) ? 'O mês está fechado.' : erroMsg(e) }) }
     setOcupado('')
   }
@@ -867,7 +877,7 @@ function FaturaShopify({ d, fechado, onSalvo }) {
   return (
     <div className="card">
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Fatura da Shopify</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
-        (a conta a pagar do Bling entra inteira em Sistemas; aqui sai dela a taxa por transação e os apps · um conjunto por mês, refeito a cada vez)</span></div>
+        (a conta a pagar do Bling entra inteira em Sistemas; aqui sai dela a taxa por transação e os apps · um conjunto por mês, refeito a cada vez · quando a fatura é paga com outro valor, a divisão se refaz sozinha ao abrir o mês)</span></div>
       <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
         <div>Fatura de {rotuloMes(d.mes)} no Bling: {fatura ? <><b>{brl(+fatura.valor)}</b> <span style={{ color: 'var(--gray-500)' }}>(vence {String(fatura.vencimento || '').slice(8, 10)}/{String(fatura.vencimento || '').slice(5, 7)} · {fatura.situacao})</span>
           {!/pago/i.test(fatura.situacao || '') && <span className="pill warning" style={{ marginLeft: 4 }}>ainda não paga: o valor pode mudar com o câmbio</span>}</> : <span style={{ color: 'var(--danger)' }}>não achei a conta da Shopify (categoria Sistema) com competência no mês</span>}</div>

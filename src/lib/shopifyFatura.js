@@ -47,12 +47,31 @@ export function dividirFatura(fatura, base, cfg) {
   return { vendas: r2(vendas), taxa, plano, apps }
 }
 
-export async function lancarDivisao(mes, { taxa, apps }, por) {
+// Fatura paga depois (valor do cartão, com o câmbio do dia, diferente da previsão do Bling): ao abrir a DRE do mês,
+// se a conta da Shopify mudou de valor desde o lançamento, a divisão é refeita sozinha. Taxa e plano ficam (vêm das
+// vendas e do preço do plano); a diferença de câmbio cai nos apps, que são o resto da fatura.
+// Guardado em configuracoes.shopify_fatura.lancados[mes] = { fatura, taxa, plano }.
+export function precisaReajustar(cfg, mes, faturaAtual) {
+  const l = cfg?.lancados?.[mes]
+  return !!l && Math.abs((+faturaAtual || 0) - l.fatura) >= 0.01
+}
+export async function reajustarDivisao(mes, faturaAtual, por) {
+  const cfg = await lerConfig()
+  const l = cfg.lancados?.[mes]
+  if (!l) return null
+  const div = { taxa: l.taxa, plano: l.plano, apps: r2(faturaAtual - l.taxa - l.plano) }
+  await lancarDivisao(mes, div, por, faturaAtual, true)
+  return { antes: l.fatura, depois: r2(faturaAtual), ...div }
+}
+
+export async function lancarDivisao(mes, { taxa, apps, plano }, por, faturaValor, semPerguntar = false) {
   const { data: ja, error } = await supabase.from('dre_manuais').select('id, descricao, valor').eq('mes', mes).ilike('descricao', 'Shopify%')
   if (error) throw error
-  const antigos = (ja || []).filter(m => !m.descricao.startsWith(PREFIXO))
+  // reajuste automático: troca só o conjunto da divisão; lançamento manual de outra origem não é tocado sem perguntar
+  const antigos = semPerguntar ? [] : (ja || []).filter(m => !m.descricao.startsWith(PREFIXO))
   if (antigos.length && !window.confirm(`Já há lançamento(s) manual(is) da Shopify no mês: ${antigos.map(m => `"${m.descricao}" (R$ ${(+m.valor).toFixed(2).replace('.', ',')})`).join(', ')}.\n\nEles viriam em dobro com a divisão da fatura. Apagar?`)) return false
-  if (ja?.length) { const { error: e1 } = await supabase.from('dre_manuais').delete().in('id', ja.map(m => m.id)); if (e1) throw e1 }
+  const apagar = [...(ja || []).filter(m => m.descricao.startsWith(PREFIXO)), ...antigos]
+  if (apagar.length) { const { error: e1 } = await supabase.from('dre_manuais').delete().in('id', apagar.map(m => m.id)); if (e1) throw e1 }
   const ap = Math.max(0, apps || 0)
   const linhas = [
     { descricao: `${PREFIXO}: taxa por transação`, conta: 'vc.cartao', valor: taxa },
@@ -60,5 +79,10 @@ export async function lancarDivisao(mes, { taxa, apps }, por) {
     { descricao: `${PREFIXO}: taxa e apps saem de Sistemas`, conta: 'fo.sist', valor: -r2(taxa + ap) },
   ].filter(l => l.valor).map(l => ({ ...l, mes, por: por || null }))
   if (linhas.length) { const { error: e2 } = await supabase.from('dre_manuais').insert(linhas); if (e2) throw e2 }
+  // guarda a base, para refazer sozinho quando a fatura for paga com outro valor
+  if (faturaValor != null && plano != null) {
+    const cfg = await lerConfig()
+    await salvarConfig({ ...cfg, lancados: { ...(cfg.lancados || {}), [mes]: { fatura: r2(+faturaValor), taxa: r2(taxa), plano: r2(plano) } } })
+  }
   return true
 }
