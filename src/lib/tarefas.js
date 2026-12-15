@@ -190,6 +190,23 @@ export const TAREFAS = [
     },
   },
   {
+    id: 'financeiro_shopify', area: 'financeiro', titulo: 'Importar as cobranças da Shopify do mês anterior (CSV)', quando: 'Dia 1 a 5',
+    ir: ['financeiro', 'dre'],
+    instancias: c => {
+      const ant = somar(c.hoje.slice(0, 7) + '-01', -1).slice(0, 7)
+      return [{ ref: ant, prazo: `${c.hoje.slice(0, 7)}-05`, soSePendente: c.hoje.slice(8, 10) > '05' }]
+    },
+    // feito: cobranças do mês importadas depois que ele acabou (antes disso o CSV ainda estava incompleto)
+    async verificar(ref) {
+      const depois = somar(ultimoDiaMes(ref + '-01'), 1)
+      const { data } = await supabase.from('dre_manuais').select('por, em').eq('mes', ref).like('descricao', 'Shopify: fatura %')
+      const ok = (data || []).filter(m => m.em && diaLocal(m.em) >= depois)
+      return { feito: ok.length > 0, detalhe: ok.length ? 'Cobranças importadas (DRE › Manuais › Cobranças da Shopify)'
+        : (data || []).length ? 'Importado antes do fim do mês: importe de novo o CSV completo' : 'Shopify › Configurações › Faturamento › Cobranças › Exportar; importe em DRE › Manuais',
+        ...quemQuando(ok, 'por', 'em', true) }
+    },
+  },
+  {
     id: 'financeiro_correios', area: 'financeiro', titulo: 'Importar a fatura dos Correios (extrato analítico .csv)', quando: 'Dia 16 (a fatura fecha dia 15)',
     ir: ['financeiro', 'dre'],
     instancias: c => {

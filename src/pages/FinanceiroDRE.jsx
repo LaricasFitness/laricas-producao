@@ -13,7 +13,7 @@ import { carregarComponentes, valorNaMMEm } from '../lib/revenda'
 import ExtratosBanco, { carregarExtratos, conferirExtratos } from './FinanceiroExtratos'
 import { lerArquivoFrete, ORIGENS_FRETE, situacaoFretes, chaveCanonicaCorreios, ehPreviaCorreios } from '../lib/fretes'
 import { lerDetalhesBling } from '../lib/canaisBling'
-import { PREFIXO as PREFIXO_SHOPIFY, pctDoPlano, semTaxaPadrao, lerConfig as lerCfgShopify, salvarConfig as salvarCfgShopify, dividirFatura, lancarDivisao, precisaReajustar, reajustarDivisao } from '../lib/shopifyFatura'
+import { lerCobrancasShopify, gravarCobrancasShopify, ehLinhaShopify } from '../lib/shopifyCobrancas'
 import { lerRelatorioPagarme, resumirPorMes, lancarTaxaPagarme, TAXAS_PAGARME } from '../lib/pagarme'
 
 // Financeiro › DRE: regras em src/lib/dreLaricas.js. Abas na ordem do fechamento do mês.
@@ -111,7 +111,7 @@ function TelaDRE({ d, fechado, onSalvo }) {
   grupo('vm'); grupo('vo'); if (v._sem) linha('_sem', '⚠ Despesa sem classificação', v._sem.valor, -1); total('Margem de contribuição líquida', c.mcl)
   grupo('fo'); grupo('fa'); grupo('fm'); grupo('fc'); total('Total de despesas fixas', -c.fixas)
   total('EBITDA', c.ebitda); grupo('fin'); grupo('inv'); total('Lucro líquido', c.ll)
-  if (visao === 'competencia' && v._socaixa) { linhas.push(<tr key="gsc"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Pagos no Bling, fora da competência</td></tr>); linha('_socaixa', 'Compras de estoque (CMV vem do fechamento) e mídia paga (vem da planilha da agência)', v._socaixa.valor, -1) }
+  if (visao === 'competencia' && v._socaixa) { linhas.push(<tr key="gsc"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Pagos no Bling, fora da competência</td></tr>); linha('_socaixa', 'Compras de estoque (CMV vem do fechamento), mídia paga (planilha da agência), faturas de frete e da Shopify (relatórios importados)', v._socaixa.valor, -1) }
   if (visao === 'competencia' && v._rateado) { linhas.push(<tr key="grt"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Rateados (entram pelas parcelas)</td></tr>); linha('_rateado', 'Contas do Bling divididas em parcelas mensais', v._rateado.valor, -1) }
   if (visao === 'caixa') { linhas.push(<tr key="gfo"><td colSpan={2} style={{ fontWeight: 700, background: 'var(--gray-50)' }}>Fora do resultado</td></tr>); for (const p of d.plano.filter(p => p.grupo === 'fora')) if (v[p.id]) linha(p.id, p.nome, v[p.id].valor, 1) }
   const pe = c.mcl > 0 ? c.fixas / (c.mcl / base) : NaN
@@ -643,7 +643,7 @@ function TelaManuais({ d, fechado, onSalvo }) {
       </div>}
       <Fretes d={d} fechado={fechado} onSalvo={onSalvo} />
       <TaxasPagarme d={d} fechado={fechado} onSalvo={onSalvo} />
-      <FaturaShopify d={d} fechado={fechado} onSalvo={onSalvo} />
+      <CobrancasShopify d={d} fechado={fechado} onSalvo={onSalvo} />
       <ProdutosMarketing d={d} fechado={fechado} onSalvo={onSalvo} />
       <Rateios d={d} fechado={fechado} onSalvo={onSalvo} />
     </div>
@@ -829,70 +829,44 @@ function TaxasPagarme({ d, fechado, onSalvo }) {
   )
 }
 
-// ── Fatura da Shopify: taxa por transação, plano e apps (a fatura vem inteira do Bling em Sistemas) ──
-function FaturaShopify({ d, fechado, onSalvo }) {
-  const fatura = (d.pagar || []).find(l => /shopify/i.test(l.nome || '') && /sistema/i.test(l.categoria || ''))
-  const [base, setBase] = useState(null)
-  const [cfg, setCfg] = useState(null)
+// ── Shopify: cobranças por competência (CSV de cobranças; a conta do Bling fica só no caixa nesses meses) ──
+function CobrancasShopify({ d, fechado, onSalvo }) {
+  const [lidas, setLidas] = useState([])
   const [msg, setMsg] = useState(null)
-  const [ocupado, setOcupado] = useState('')
-  const lancado = (d.manuais || []).filter(m => m.descricao.startsWith(PREFIXO_SHOPIFY))
-  // fatura paga com outro valor (câmbio do dia) depois do lançamento: refaz a divisão sozinho (mês aberto)
-  useEffect(() => {
-    lerCfgShopify().then(async c => {
-      setCfg(c)
-      if (fechado || !fatura || !lancado.length || !precisaReajustar(c, d.mes, fatura.valor)) return
-      try {
-        const r = await reajustarDivisao(d.mes, +fatura.valor, usuario().nome)
-        if (r) { setMsg({ tipo: 'ok', txt: `A fatura da Shopify mudou de ${brl(r.antes)} para ${brl(r.depois)}${/pago/i.test(fatura.situacao || '') ? ' (paga)' : ''}: divisão refeita. Taxa ${brl(r.taxa)} e plano ${brl(r.plano)} ficam; a diferença de câmbio foi para os apps (${brl(Math.max(0, r.apps))}).` }); setCfg(await lerCfgShopify()); onSalvo() }
-      } catch (e) { setMsg({ tipo: 'danger', txt: 'Não consegui refazer a divisão da fatura: ' + erroMsg(e) }) }
-    })
-  }, [d.mes, fatura?.valor, fechado])   // eslint-disable-line react-hooks/exhaustive-deps
-  async function buscar() {
-    setOcupado('Buscando os pedidos do mês na Shopify…'); setMsg(null)
-    try {
-      const q = new URLSearchParams({ mes: d.mes, taxa: '1', ...(fatura?.vencimento ? { data: String(fatura.vencimento).slice(0, 10) } : {}) })
-      const r = await fetch(`/api/shopify-faturamento?${q}`)
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`)
-      setBase(j)
-      // primeira vez: % pelo plano e gateways manuais fora
-      setCfg(c => ({ ...(c || {}), pct: c?.pct ?? pctDoPlano(j.plano) ?? '', planoUsd: c?.planoUsd ?? '', iof: c?.iof ?? 3.5,
-        semTaxa: c?.semTaxa ?? Object.keys(j.porGateway || {}).filter(semTaxaPadrao) }))
-    } catch (e) { setMsg({ tipo: 'danger', txt: e.message }) }
-    setOcupado('')
+  const [ocupado, setOcupado] = useState(false)
+  const doMes = (d.manuais || []).filter(ehLinhaShopify)
+  const contaBling = (d.pagar || []).filter(l => /shopify/i.test(l.nome || ''))
+  async function ler(arqs) {
+    setMsg(null)
+    try { setLidas((await Promise.all(arqs.map(lerCobrancasShopify))).flat()) } catch (e) { setLidas([]); setMsg({ tipo: 'danger', txt: e.message }) }
   }
-  const div = base && fatura && cfg ? dividirFatura(+fatura.valor, base, cfg) : null
-  async function lancar() {
-    setOcupado('Lançando…'); setMsg(null)
+  async function gravar() {
+    setOcupado(true); setMsg(null)
     try {
-      await salvarCfgShopify(cfg)
-      if (await lancarDivisao(d.mes, div, usuario().nome, +fatura.valor)) { setMsg({ tipo: 'ok', txt: 'Fatura da Shopify dividida na DRE.' }); onSalvo() }
-    } catch (e) { setMsg({ tipo: 'danger', txt: /fechado/i.test(e.message) ? 'O mês está fechado.' : erroMsg(e) }) }
-    setOcupado('')
+      const r = await gravarCobrancasShopify(lidas, usuario().nome)
+      if (r) {
+        setLidas([])
+        setMsg({ tipo: 'ok', txt: `Cobranças gravadas: ${r.gravadas} linha(s) em ${r.meses.map(rotuloMes).join(', ')}.${r.fechados.length ? ` Meses fechados ficaram como estavam: ${r.fechados.map(rotuloMes).join(', ')}.` : ''}` })
+        onSalvo()
+      }
+    } catch (e) { setMsg({ tipo: 'danger', txt: erroMsg(e) }) }
+    setOcupado(false)
   }
-  const setC = (k, v) => setCfg(c => ({ ...c, [k]: v }))
-  const alternarGw = g => setCfg(c => { const s = new Set(c.semTaxa || []); s.has(g) ? s.delete(g) : s.add(g); return { ...c, semTaxa: [...s] } })
-  const inp = { width: 70, padding: '2px 6px' }
+  const nomeConta = c => ({ 'vc.cartao': 'Cartão e meios de pagamento', 'vm.ferr': 'Ferramentas de marketing', 'fo.sist': 'Sistemas' }[c] || c)
   return (
     <div className="card">
-      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Fatura da Shopify</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
-        (a conta a pagar do Bling entra inteira em Sistemas; aqui sai dela a taxa por transação e os apps · um conjunto por mês, refeito a cada vez · quando a fatura é paga com outro valor, a divisão se refaz sozinha ao abrir o mês)</span></div>
-      <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-        <div>Fatura de {rotuloMes(d.mes)} no Bling: {fatura ? <><b>{brl(+fatura.valor)}</b> <span style={{ color: 'var(--gray-500)' }}>(vence {String(fatura.vencimento || '').slice(8, 10)}/{String(fatura.vencimento || '').slice(5, 7)} · {fatura.situacao})</span>
-          {!/pago/i.test(fatura.situacao || '') && <span className="pill warning" style={{ marginLeft: 4 }}>ainda não paga: o valor pode mudar com o câmbio</span>}</> : <span style={{ color: 'var(--danger)' }}>não achei a conta da Shopify (categoria Sistema) com competência no mês</span>}</div>
-        <div>Lançado: {lancado.length ? lancado.map(m => <span key={m.id} style={{ marginRight: 8 }}>{m.descricao.replace(PREFIXO_SHOPIFY + ': ', '')} <b>{brl(+m.valor)}</b></span>) : <span style={{ color: 'var(--gray-500)' }}>nada</span>}</div>
-        {!fechado && fatura && <div><button className="btn btn-primary btn-sm" onClick={buscar} disabled={!!ocupado}><RefreshCw size={12} /> Calcular pela Shopify</button></div>}
-        {ocupado && <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>{ocupado}</div>}
-        {base && cfg && <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div>Plano: <b>{base.plano || '?'}</b> · taxa por transação <input style={inp} value={cfg.pct} onChange={e => setC('pct', e.target.value)} />% · plano <input style={inp} value={cfg.planoUsd} onChange={e => setC('planoUsd', e.target.value)} /> USD/mês · IOF <input style={inp} value={cfg.iof} onChange={e => setC('iof', e.target.value)} />%
-            {base.ptax ? <span style={{ color: 'var(--gray-500)' }}> · PTAX {base.ptax.cotacao.toFixed(4).replace('.', ',')} ({base.ptax.data.slice(8, 10)}/{base.ptax.data.slice(5, 7)})</span> : <span style={{ color: 'var(--danger)' }}> · sem PTAX</span>}</div>
-          <div>Vendas do mês por forma de pagamento (marque as que pagam a taxa): {Object.entries(base.porGateway || {}).map(([g, v]) => <label key={g} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>
-            <input type="checkbox" checked={!(cfg.semTaxa || []).includes(g)} onChange={() => alternarGw(g)} /> {g}: {v.pedidos} pedidos, {brl(v.valor)}</label>)}</div>
-          {div && <div>Taxa por transação: {brl(div.vendas)} × {String(cfg.pct).replace('.', ',')}% + IOF = <b>{brl(div.taxa)}</b> · plano: {div.plano == null ? '—' : <b>{brl(div.plano)}</b>} · apps (o resto): {div.apps == null ? '— (informe o plano em USD)' : <b style={{ color: div.apps < 0 ? 'var(--danger)' : undefined }}>{brl(div.apps)}</b>}
-            {div.apps < 0 && <span style={{ color: 'var(--danger)' }}> (negativo: confira o % e o plano)</span>}</div>}
-          {div && !fechado && <div><button className="btn btn-ghost btn-sm" onClick={lancar} disabled={!!ocupado || div.apps == null || !(+cfg.pct >= 0)}><Save size={12} /> Lançar: taxa {brl(div.taxa)} e apps {brl(Math.max(0, div.apps || 0))} saem de Sistemas</button></div>}
-        </div>}
+      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--gray-100)' }}><b>Cobranças da Shopify</b> <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>
+        (CSV de Configurações › Faturamento › Cobranças › Exportar · cada cobrança entra no mês da data dela, já em reais · reimportar a mesma fatura substitui · o plano anual fica no rateio)</span></div>
+      <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+        <div>{rotuloMes(d.mes)}: {doMes.length ? <>{doMes.map(m => <span key={m.id} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{m.descricao.replace(/^Shopify: fatura /, 'fat. ')} <b>{brl(+m.valor)}</b></span>)}
+          <b>· total {brl(doMes.reduce((t, m) => t + +m.valor, 0))}</b></> : <span style={{ color: 'var(--gray-500)' }}>nenhuma cobrança importada</span>}</div>
+        {contaBling.length > 0 && <div style={{ fontSize: 12, color: 'var(--gray-500)' }}>Conta da Shopify no Bling com competência no mês: {contaBling.map(l => brl(+l.valor)).join(', ')} · {doMes.length ? 'fica só no caixa (a competência vem do CSV)' : 'entra em Sistemas enquanto o CSV não for importado'}</div>}
+        {!fechado && <input type="file" multiple accept=".csv" onChange={e => ler([...e.target.files])} />}
+        {lidas.map(f => <div key={f.fatura + f.n} style={{ fontSize: 12 }}>
+          <b>Fatura {f.fatura}</b> · {f.n} cobranças de {f.de.slice(8, 10)}/{f.de.slice(5, 7)} a {f.ate.slice(8, 10)}/{f.ate.slice(5, 7)} · total {brl(f.total)}{f.plano ? <span className="pill neutral" style={{ marginLeft: 4 }}>plano {brl(f.plano)} fica de fora (rateio)</span> : null}
+          <div style={{ color: 'var(--gray-500)' }}>{f.linhas.map(l => `${l.mes.slice(5, 7)}/${l.mes.slice(0, 4)} ${l.item} ${brl(l.valor)} (${nomeConta(l.conta)})`).join(' · ')}</div>
+        </div>)}
+        {lidas.length > 0 && <div><button className="btn btn-primary btn-sm" onClick={gravar} disabled={ocupado}><Save size={13} /> Gravar cobranças</button></div>}
       </div>
       {msg && <div className={`alert-banner ${msg.tipo}`} style={{ margin: 10 }}>{msg.txt}</div>}
     </div>

@@ -232,10 +232,12 @@ export function montar(d, visao) {
       if (custoMkt(g)) add(conta, custoMkt(g), { tipo: 'cmvmkt', g })
     }
     const rateados = new Set((d.rateios || []).filter(r => r.id_bling).map(r => String(r.id_bling)))
+    // Shopify: com o CSV de cobranças importado no mês (dre_manuais "Shopify: fatura <nº>: ..."), a conta do Bling fica só no caixa
+    const shopifyCsv = (d.manuais || []).some(m => (m.descricao || '').startsWith('Shopify: fatura '))
     for (const l of d.pagar) {
       if (l.id_bling && rateados.has(String(l.id_bling))) { add('_rateado', +l.valor, { tipo: 'pagar', l, c: classificar(l, 'pagar', d) }); continue }
       const c = classificar(l, 'pagar', d)
-      const fora = c.como !== 'manual' && (c.soCaixa || planoDe[c.conta]?.so_caixa)
+      const fora = c.como !== 'manual' && (c.soCaixa || planoDe[c.conta]?.so_caixa || (shopifyCsv && /shopify/i.test(l.nome || '')))
       add(fora ? '_socaixa' : (c.conta || '_sem'), +l.valor, { tipo: 'pagar', l, c })
     }
     // Reembolso/estorno recebido de uma despesa (entrada no extrato classificada numa conta de despesa): reduz a
