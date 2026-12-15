@@ -50,17 +50,24 @@ function Importar({ contas, onGravado }) {
       supabase.from('dre_mes').select('mes').in('mes', meses).not('fechado_em', 'is', null)])
     return { saldos: Object.fromEntries((s || []).map(x => [x.mes, +x.saldo])), fechados: new Set((f || []).map(x => x.mes)) }
   }
+  // PDF com senha (extrato de aplicações do C6): a senha é digitada no campo do arquivo e não fica guardada
+  async function lerArquivo(f, senha) {
+    try {
+      const ext = await lerExtrato(f.name, await f.arrayBuffer(), senha)
+      const conta = mapa[ext.id] || ''
+      return { nome: f.name, ext, conta, ...(await situacaoDe(conta, ext.meses.map(m => m.mes))) }
+    } catch (e) { return { nome: f.name, erro: e.message, senha: e.senha, arquivo: e.senha ? f : null } }
+  }
   async function escolher(files) {
     setMsg(null); setOcupado('Lendo…')
     const novos = []
-    for (const f of files) {
-      try {
-        const ext = await lerExtrato(f.name, await f.arrayBuffer())
-        const conta = mapa[ext.id] || ''
-        novos.push({ nome: f.name, ext, conta, ...(await situacaoDe(conta, ext.meses.map(m => m.mes))) })
-      } catch (e) { novos.push({ nome: f.name, erro: e.message }) }
-    }
+    for (const f of files) novos.push(await lerArquivo(f))
     setArqs(novos); setOcupado('')
+  }
+  async function abrirComSenha(i, senha) {
+    setOcupado('Abrindo o PDF…')
+    const r = await lerArquivo(arqs[i].arquivo, senha)
+    setArqs(as => as.map((x, j) => j === i ? r : x)); setOcupado('')
   }
   async function trocarConta(i, conta) {
     const a = arqs[i]
@@ -106,12 +113,19 @@ function Importar({ contas, onGravado }) {
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
           <Upload size={13} /> Importar extrato do banco
-          <input type="file" multiple accept=".ofx,.csv,.xlsx,.txt" style={{ display: 'none' }} onChange={e => { escolher([...e.target.files]); e.target.value = '' }} />
+          <input type="file" multiple accept=".ofx,.csv,.xlsx,.txt,.pdf" style={{ display: 'none' }} onChange={e => { escolher([...e.target.files]); e.target.value = '' }} />
         </label>
-        <span style={{ fontSize: 11, color: 'var(--gray-500)' }}>OFX, CSV ou Excel (.xlsx) de qualquer período, um ou vários arquivos. C6: Extrato › Exportar Excel · Inter: Extrato › Exportar CSV.
+        <span style={{ fontSize: 11, color: 'var(--gray-500)' }}>OFX, CSV ou Excel (.xlsx) de qualquer período, um ou vários arquivos. C6: Extrato › Exportar Excel · Inter: Extrato › Exportar CSV · C6 investimentos: extrato de aplicações em PDF (pede a senha; valores líquidos de IR e IOF, como no Bling).
           O saldo de cada fim de mês coberto pelo extrato vai para a tabela acima (mês fechado não muda).</span>
       </div>
-      {arqs.map((a, i) => a.erro
+      {arqs.map((a, i) => a.senha
+        ? <form key={i} className="alert-banner warning" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+            onSubmit={e => { e.preventDefault(); abrirComSenha(i, e.currentTarget.elements.senha.value) }}>
+            <span><b>{a.nome}:</b> {a.senha === 'errada' ? 'senha errada, tente de novo' : 'o PDF tem senha'}</span>
+            <input name="senha" type="password" autoComplete="off" className="form-input" style={{ width: 120 }} placeholder="Senha do PDF" autoFocus />
+            <button className="btn btn-primary btn-sm" disabled={!!ocupado}>Abrir</button>
+          </form>
+        : a.erro
         ? <div key={i} className="alert-banner danger"><b>{a.nome}:</b> {a.erro}</div>
         : <div key={i} style={{ border: '1px solid var(--gray-100)', borderRadius: 8, padding: 10, fontSize: 13 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

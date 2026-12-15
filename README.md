@@ -119,6 +119,9 @@ Uma tela por mês, abas na ordem do fechamento:
   para `dre_saldos` (mês fechado não muda). Cada linha do banco é casada com o caixa do Bling da mesma conta: mesmo valor
   até 4 dias, depois em grupo pela soma do dia (repasses do iFood). Sobra = lançamento faltando; a diferença líquida é o
   que falta de fato. Nº da conta do extrato → conta do Bling em `configuracoes.dre_extrato_contas`.
+  C6 investimentos: extrato de aplicações em PDF com senha (`src/lib/extratoPdf.js`, pdf.js no navegador; a senha é
+  digitada na hora e não fica guardada). Tudo líquido, como no Bling: saldo = Saldo Final − IRF Saldo − IOF Saldo;
+  rendimento líquido numa linha por mês (chave fixa por mês); aplicação e resgate líquido linha a linha.
 - **Passo a passo** (primeira aba): os passos do mês na ordem, com ✓ automática quando o sistema encontra o que foi
   feito e ✓ à mão nos de conferência (`dre_mes.extras.passos`). Na conferência: extrato do mês importado em cada conta e extrato × caixa do Bling sem diferença; no fim, o cadeado (`dre_mes`, as duas visões, guarda os totais). Fechado, os gatilhos bloqueiam
   receitas, manuais, saldos e lançamentos do mês. Só admin reabre.

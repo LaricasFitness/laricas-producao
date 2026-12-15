@@ -3,8 +3,10 @@
 //   C6 (Extrato_Conta_Corrente_C6Bank_*.xlsx): Data Lançamento, Data Contábil, Título, Descrição, Entrada, Saída, Saldo do Dia
 //      (o saldo do dia é pela data contábil; o fim do mês é calculado pela data do lançamento, como no Bling)
 //   Inter (Extrato-*-CSV.csv): Data Lançamento;Descrição;Valor;Saldo (saldo linha a linha)
+//   C6 Investimentos (Extrato de Aplicações de Cliente, PDF com senha): extratoPdf.js
 // O saldo de fim de mês sai de: saldo antes da 1ª linha + soma das linhas até o último dia do mês.
 import { lerXlsx, dataExcel } from './lerXlsx'
+import { linhasDoPdf, ehAplicacoesC6, lerAplicacoesC6 } from './extratoPdf'
 
 const r2 = n => Math.round(n * 100) / 100
 
@@ -147,7 +149,8 @@ function lerTabela(rows) {
 }
 
 // Arquivo → { banco, conta, de, ate, saldoIni, como, linhas: [{ data, valor, descricao, chave }], meses: [{ mes, saldo }] }
-export async function lerExtrato(nome, buf) {
+// PDF com senha: sem `senha` (ou errada) lança erro com e.senha = 'pedir' | 'errada'
+export async function lerExtrato(nome, buf, senha) {
   const u8 = new Uint8Array(buf)
   let ext
   if (u8[0] === 0x50 && u8[1] === 0x4b) {
@@ -158,7 +161,9 @@ export async function lerExtrato(nome, buf) {
   } else if (u8[0] === 0xd0 && u8[1] === 0xcf) {
     throw new Error('Arquivo .xls antigo: abra no Excel e salve como .xlsx, ou exporte o extrato do banco em OFX ou CSV.')
   } else if (u8[0] === 0x25 && u8[1] === 0x50) {
-    throw new Error('PDF não dá para ler: exporte o extrato em OFX, CSV ou Excel.')
+    const linhas = await linhasDoPdf(u8, senha)
+    if (!ehAplicacoesC6(linhas)) throw new Error('Deste PDF o sistema ainda não lê os lançamentos (só o extrato de aplicações do C6): exporte em OFX, CSV ou Excel.')
+    ext = lerAplicacoesC6(linhas)
   } else {
     const texto = decodificar(u8)
     ext = /<OFX>|OFXHEADER/i.test(texto) ? lerOFX(texto) : lerTabela(lerCSV(texto))
@@ -168,6 +173,7 @@ export async function lerExtrato(nome, buf) {
   const vistos = {}
   ext.linhas = ext.linhas.map(l => {
     if (l.id) return { data: l.data, valor: r2(l.valor), descricao: l.descricao, chave: 'ofx:' + l.id }
+    if (l.chave) return { data: l.data, valor: r2(l.valor), descricao: l.descricao, chave: l.chave }
     const base = `${l.data}|${r2(l.valor).toFixed(2)}|${l.descricao}`
     vistos[base] = (vistos[base] || 0) + 1
     return { data: l.data, valor: r2(l.valor), descricao: l.descricao, chave: `${base}|${vistos[base]}` }
