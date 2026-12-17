@@ -334,11 +334,52 @@ async function pagarme(caminho) {
   if (!r.ok) throw new Error(`Pagar.me: ${j.message || r.status}${r.status === 401 ? ' (confira a PAGARME_SECRET_KEY na Vercel)' : ''}`)
   return j
 }
-async function mercadopago(caminho) {
-  const r = await fetch(`https://api.mercadopago.com/${caminho}`, { headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`, Accept: 'application/json' } })
+async function mercadopago(caminho, { method = 'GET', body, texto = false } = {}) {
+  const r = await fetch(`https://api.mercadopago.com/${caminho}`, { method,
+    headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`, Accept: texto ? 'text/csv' : 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined })
+  if (texto && r.ok) return r.text()
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(`Mercado Pago: ${j.message || r.status}${r.status === 401 ? ' (confira o MERCADOPAGO_ACCESS_TOKEN na Vercel)' : ''}`)
+  if (!r.ok) throw new Error(`Mercado Pago: ${j.message || j.error || r.status}${r.status === 401 ? ' (confira o MERCADOPAGO_ACCESS_TOKEN na Vercel)' : ''}`)
   return j
+}
+// Relatório de liberações do Mercado Pago (o extrato do saldo disponível): cria, lista e lê. O relatório é gerado
+// pelo Mercado Pago em segundo plano; quem chama cria, espera e lê. Só leitura de dinheiro: nada é movimentado.
+async function liberacoesMP(passo, de, ate, arquivo) {
+  if (passo === 'config') {
+    try { return { config: await mercadopago('v1/account/release_report/config') } } catch (e) { return { erroConfig: e.message } }
+  }
+  if (passo === 'configurar') {
+    const cfg = { file_name_prefix: 'larc-liberacoes', include_withdrawal_at_end: false, display_timezone: 'GMT-03', separator: ';', report_translation: 'en', frequency: { hour: 0, type: 'monthly', value: 1 },
+      columns: ['DATE', 'SOURCE_ID', 'EXTERNAL_REFERENCE', 'RECORD_TYPE', 'DESCRIPTION', 'NET_CREDIT_AMOUNT', 'NET_DEBIT_AMOUNT', 'GROSS_AMOUNT', 'MP_FEE_AMOUNT', 'PAYMENT_METHOD_TYPE', 'TRANSACTION_TYPE', 'BALANCE_AMOUNT'].map(key => ({ key })) }
+    try { return { config: await mercadopago('v1/account/release_report/config', { method: 'POST', body: cfg }) } }
+    catch (e) { return { config: await mercadopago('v1/account/release_report/config', { method: 'PUT', body: cfg }) } }
+  }
+  if (passo === 'criar') return mercadopago('v1/account/release_report', { method: 'POST', body: { begin_date: `${de}T03:00:00Z`, end_date: `${ate}T02:59:59Z` } })
+  if (passo === 'listar') {
+    const j = await mercadopago('v1/account/release_report/list')
+    return { lista: (Array.isArray(j) ? j : []).slice(0, 15).map(x => ({ arquivo: x.file_name, de: x.begin_date, ate: x.end_date, criado: x.date_created, status: x.status })) }
+  }
+  if (passo === 'ler') {
+    if (!/^[\w.-]+\.csv$/.test(arquivo || '')) throw new Error('Arquivo inválido')
+    const csv = await mercadopago(`v1/account/release_report/${arquivo}`, { texto: true })
+    const linhas = csv.split(/\r?\n/).filter(l => l.trim())
+    const sep = (linhas[0].match(/;/g) || []).length >= (linhas[0].match(/,/g) || []).length ? ';' : ','
+    const cab = linhas[0].split(sep).map(s => s.replace(/"/g, '').trim())
+    const idx = k => cab.indexOf(k), num = s => Number(String(s || '0').replace(/"/g, '')) || 0
+    const grupos = {}, saldos = []
+    for (const l of linhas.slice(1)) {
+      const c = l.split(sep).map(s => s.replace(/"/g, '').trim())
+      const tipo = c[idx('RECORD_TYPE')] || '?', desc = c[idx('DESCRIPTION')] || '?'
+      const k = `${tipo}|${desc}`, g = grupos[k] = grupos[k] || { n: 0, credito: 0, debito: 0 }
+      g.n++; g.credito += num(c[idx('NET_CREDIT_AMOUNT')]); g.debito += num(c[idx('NET_DEBIT_AMOUNT')])
+      if (idx('BALANCE_AMOUNT') >= 0) saldos.push({ data: c[idx('DATE')], saldo: num(c[idx('BALANCE_AMOUNT')]), tipo, desc, valor: num(c[idx('NET_CREDIT_AMOUNT')]) - num(c[idx('NET_DEBIT_AMOUNT')]) })
+    }
+    for (const g of Object.values(grupos)) { g.credito = Math.round(g.credito * 100) / 100; g.debito = Math.round(g.debito * 100) / 100 }
+    const saques = saldos.filter(s => /payout|withdraw/i.test(s.desc)).map(s => ({ data: s.data, valor: s.valor }))
+    return { cabecalho: cab, linhas: linhas.length - 1, grupos, primeiro: saldos[0] || null, ultimo: saldos[saldos.length - 1] || null, saques }
+  }
+  throw new Error('Passo inválido')
 }
 // Diagnóstico do Mercado Pago num período [de, ate): conta, saldo de hoje, pagamentos (por status e meio, com
 // o líquido recebido) e relatórios de liberação já existentes. Só contagens e totais, nada de dados de clientes.
@@ -596,6 +637,7 @@ export default async function handler(req, res) {
       if (!process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(400).json({ erro: 'Falta configurar MERCADOPAGO_ACCESS_TOKEN na Vercel.', semChave: true })
       const de = String(req.body.de || ''), ate = String(req.body.ate || '')
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
+      if (req.body.passo) return res.status(200).json(await liberacoesMP(String(req.body.passo), de, ate, String(req.body.arquivo || '')))
       return res.status(200).json(await diagMercadoPago(de, ate))
     }
     if (acao === 'pagarmeLiquido') {
