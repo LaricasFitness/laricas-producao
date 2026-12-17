@@ -53,6 +53,37 @@ const CONSULTA = `query Pedidos($q: String!, $depois: String) {
   }
 }`
 
+// Pedido a pedido (análise de frete e de preço): destino, frete cobrado e descontado, rastreios e itens.
+// O endereço é dado protegido na Shopify: sem a permissão, consulta de novo sem ele (fica só o rastreio).
+const DETALHE = (comEndereco) => `query Pedidos($q: String!, $depois: String) {
+  orders(first: 12, after: $depois, query: $q, sortKey: CREATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      name createdAt cancelledAt test sourceName tags
+      ${comEndereco ? 'shippingAddress { provinceCode zip city }' : ''}
+      subtotalPriceSet { shopMoney { amount } }
+      totalDiscountsSet { shopMoney { amount } }
+      totalPriceSet { shopMoney { amount } }
+      totalShippingPriceSet { shopMoney { amount } }
+      discountCodes
+      shippingLines(first: 2) { nodes { title code source originalPriceSet { shopMoney { amount } } discountedPriceSet { shopMoney { amount } } } }
+      fulfillments(first: 3) { trackingInfo(first: 3) { number company } }
+      lineItems(first: 30) { nodes { sku name quantity originalUnitPriceSet { shopMoney { amount } } discountedTotalSet { shopMoney { amount } } } }
+    }
+  }
+}`
+
+const n = v => +(v?.shopMoney?.amount || 0)
+const resumirDetalhe = o => ({
+  pedido: o.name, data: o.createdAt.slice(0, 10), cancelado: !!o.cancelledAt, teste: !!o.test, origem: o.sourceName, tags: o.tags,
+  uf: o.shippingAddress?.provinceCode || null, cep: o.shippingAddress?.zip || null, cidade: o.shippingAddress?.city || null,
+  subtotal: n(o.subtotalPriceSet), descontos: n(o.totalDiscountsSet), total: n(o.totalPriceSet), frete: n(o.totalShippingPriceSet),
+  cupons: o.discountCodes,
+  envios: (o.shippingLines?.nodes || []).map(s => ({ titulo: s.title, codigo: s.code, origem: s.source, cheio: n(s.originalPriceSet), cobrado: n(s.discountedPriceSet) })),
+  rastreios: (o.fulfillments || []).flatMap(f => (f.trackingInfo || []).map(t => ({ numero: t.number, empresa: t.company }))),
+  itens: (o.lineItems?.nodes || []).map(i => ({ sku: i.sku, nome: i.name, qtd: i.quantity, unit: n(i.originalUnitPriceSet), total: n(i.discountedTotalSet) })),
+})
+
 async function token(loja) {
   const r = await fetch(`https://${loja}/admin/oauth/access_token`, {
     method: 'POST',
@@ -101,17 +132,23 @@ export default async function handler(req, res) {
     const tk = await token(loja)
     const [a, m] = mes.split('-').map(Number)
     const q = `created_at:>='${inicioMes(a, m)}' AND created_at:<'${inicioMes(m === 12 ? a + 1 : a, m === 12 ? 1 : m + 1)}'`
+    const detalhe = !!req.query.detalhe
+    let comEndereco = detalhe, semEnderecoPorque = null
     const pedidos = []
     let depois = null
     for (let pagina = 0; pagina < 200; pagina++) {
       const r = await fetch(`https://${loja}/admin/api/${VERSAO}/graphql.json`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': tk },
-        body: JSON.stringify({ query: CONSULTA, variables: { q, depois } }),
+        body: JSON.stringify({ query: detalhe ? DETALHE(comEndereco) : CONSULTA, variables: { q, depois } }),
       })
       const j = await r.json().catch(() => ({}))
       const limitado = (j.errors || []).some(e => e.extensions?.code === 'THROTTLED')
       if (limitado) { await new Promise(ok => setTimeout(ok, 1500)); pagina--; continue }
+      if (detalhe && comEndereco && j.errors && pedidos.length === 0) {
+        semEnderecoPorque = j.errors.map(e => e.message).join('; ')
+        comEndereco = false; pagina--; continue
+      }
       if (!r.ok || j.errors) throw new Error(`Erro da Shopify: ${(j.errors || []).map(e => e.message).join('; ') || r.status}`)
       const o = j.data.orders
       pedidos.push(...o.nodes)
@@ -121,6 +158,7 @@ export default async function handler(req, res) {
       const disp = j.extensions?.cost?.throttleStatus?.currentlyAvailable
       if (disp != null && disp < 400) await new Promise(ok => setTimeout(ok, 1000))
     }
+    if (detalhe) return res.status(200).json({ mes, semEnderecoPorque, pedidos: pedidos.map(resumirDetalhe) })
     return res.status(200).json({ faturamento: { mes, ...resumirPedidos(pedidos) } })
   } catch (e) {
     return res.status(502).json({ erro: e.message || String(e) })
