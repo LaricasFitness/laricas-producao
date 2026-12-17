@@ -530,6 +530,19 @@ export default async function handler(req, res) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
       if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel.', semChave: true })
       const liq = await liquidoPagarme(de, ate)
+      if (req.body.diag) {
+        // diagnóstico: onde a API guarda as transferências automáticas (só contagem, datas, valores e campos)
+        const id = liq.recebedores[0], out = {}
+        for (const c of [`recipients/${id}/withdrawals?size=5`, `recipients/${id}/transfers?size=5`, `transfers?recipient_id=${id}&size=5`,
+          `recipients/${id}/balance`, `balance/operations?recipient_id=${id}&size=5`, `recipients/${id}/balance/operations?size=5`]) {
+          try {
+            const j = await pagarme(c), d = Array.isArray(j.data) ? j.data : null
+            out[c.split('?')[0].replace(id, '{id}')] = d ? { n: d.length, campos: d[0] ? Object.keys(d[0]) : [], amostra: d.slice(0, 5).map(x => ({ created_at: x.created_at, amount: x.amount, type: x.type, status: x.status })) }
+              : { campos: Object.keys(j || {}) }
+          } catch (e) { out[c.split('?')[0].replace(id, '{id}')] = { erro: e.message } }
+        }
+        return res.status(200).json({ recebedores: liq.recebedores, diag: out })
+      }
       // saques pela API; se a API não deixar ler, a tela usa os repasses do caixa do Bling
       let saques = null
       try { saques = await saquesPagarme(de, ate, liq.recebedores) } catch (e) { saques = { erro: e.message } }
