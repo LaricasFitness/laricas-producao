@@ -75,7 +75,7 @@ export async function carregarMes(mes, { semProvisorio = false } = {}) {
   ])
   let rateios = [], fretes = []
   try { rateios = await buscarTudo(() => supabase.from('dre_rateios').select('*').order('mes_inicio')) } catch { /* dre_laricas_2.sql não aplicado */ }
-  try { fretes = await buscarTudo(() => supabase.from('dre_fretes').select('origem, data, valor, documento').eq('mes', mes).order('data')) } catch { /* dre_laricas_3.sql não aplicado */ }
+  try { fretes = await buscarTudo(() => supabase.from('dre_fretes').select('origem, data, valor, documento, descricao').eq('mes', mes).order('data')) } catch { /* dre_laricas_3.sql não aplicado */ }
   // anúncios das plataformas descontados do repasse (iFood: campo marketing do faturamento): despesa de mídia
   let anuncios = []
   try { anuncios = await buscarTudo(() => supabase.from('dre_canal_competencia').select('canal, unidade, marketing').eq('mes', mes).gt('marketing', 0)) } catch { anuncios = [] }

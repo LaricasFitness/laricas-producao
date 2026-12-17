@@ -12,6 +12,8 @@ import { lerRelatorioMercadoPago, lerVendasMercadoPagoXlsx } from '../lib/relato
 import { lerDetalhesBling, canaisDoBling } from '../lib/canaisBling'
 import FinanceiroDRE from './FinanceiroDRE'
 import { margemPorCanal, POOLS_ENVIO } from '../lib/margemCanal'
+import { resultadoMes, somarMeses, GRUPOS_CANAL, COLUNAS } from '../lib/resultadoCanal'
+import { carregarMes } from '../lib/dreLaricas'
 
 // Financeiro: DRE (FinanceiroDRE.jsx, regras em src/lib/dreLaricas.js), margem por canal e importação do Bling
 // e das plataformas (leitura dos arquivos em src/lib/dre.js).
@@ -46,11 +48,11 @@ export default function FinanceiroHub({ sub: subMenu, onSub }) {
     <>
       <div className="tabs hub-tabs" style={{ marginBottom: 0 }}>
         <button className={`tab${sub === 'dre' ? ' active' : ''}`} onClick={() => setSub('dre')}>📋 DRE</button>
-        <button className={`tab${sub === 'margem' ? ' active' : ''}`} onClick={() => setSub('margem')}>📊 Margem por canal</button>
+        <button className={`tab${sub === 'margem' ? ' active' : ''}`} onClick={() => setSub('margem')}>📊 Resultado por canal</button>
         <button className={`tab${sub === 'importar' ? ' active' : ''}`} onClick={() => setSub('importar')}>⬆️ Importar e classificar</button>
       </div>
       {sub === 'dre' && <FinanceiroDRE />}
-      {sub === 'margem' && <TelaMargem />}
+      {sub === 'margem' && <TelaResultadoCanal />}
       {sub === 'importar' && <TelaImportar />}
     </>
   )
@@ -86,6 +88,185 @@ async function carregarAno(ano) {
   try { receber = await buscarTudo(() => supabase.from('dre_receber_competencia').select('mes, competencia, categoria, nome, historico, valor, situacao').like('mes', `${ano}-%`)) }
   catch (e) { if (!semTabela(e)) throw e }
   return { contas, caixa, caixaLanc, receitas, receber, canais, mapaDB, cmvSistema, mesInfo, semTabelaMes, ini }
+}
+
+// ── Resultado por canal e por loja (DRE de competência, fecha com o lucro) ──
+const PRIMEIRO_MES_SISTEMA = '2026-10'   // jan–set/26 vêm da planilha (sem o detalhe dos lançamentos)
+const NOME_COMUM = { vm: 'Marketing de marca', fm: 'Marketing de marca', fc: 'Comercial', vo: 'Produção e operação (variáveis)', fo: 'Produção e operação (fixos)', fa: 'Administrativo', cmv: 'CMV sem canal', vc: 'Comercial sem canal', ded: 'Deduções sem canal', rec: 'Receitas fora dos canais', fin: 'Resultado financeiro', inv: 'Investimentos' }
+const ORDEM_COMUM = ['vm', 'fm', 'fc', 'vo', 'fo', 'fa', 'cmv', 'vc', 'ded', 'rec', 'fin', 'inv']
+function mesesAte(ate) {
+  const out = []
+  for (let m = PRIMEIRO_MES_SISTEMA; m <= ate;) { out.push(m); const d = new Date(+m.slice(0, 4), +m.slice(5, 7), 1); m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+  return out
+}
+function TelaResultadoCanal() {
+  const hoje = new Date(), mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
+  const todos = mesesAte(mesAtual)
+  const anterior = todos[Math.max(0, todos.length - 2)]
+  const [de, setDe] = useState(anterior)
+  const [ate, setAte] = useState(anterior)
+  const [cache, setCache] = useState({})
+  const [pctCanal, setPctCanal] = useState(null)
+  const [erro, setErro] = useState(null)
+  const [emPct, setEmPct] = useState(false)
+  const [aberto, setAberto] = useState({})
+  const meses = todos.filter(m => m >= de && m <= ate)
+
+  useEffect(() => {
+    supabase.from('dre_cmv_canal').select('canal, pct').then(({ data }) => setPctCanal(Object.fromEntries((data || []).map(r => [r.canal, Number(r.pct)]))))
+  }, [])
+  useEffect(() => {
+    const faltam = meses.filter(m => !cache[m])
+    if (!faltam.length) return
+    Promise.all(faltam.map(m => carregarMes(m).then(d => [m, d])))
+      .then(lista => setCache(c => ({ ...c, ...Object.fromEntries(lista) })))
+      .catch(e => setErro(e.message || String(e)))
+  }, [de, ate])
+
+  const res = useMemo(() => {
+    if (!pctCanal || meses.some(m => !cache[m])) return null
+    const porMes = meses.map(m => resultadoMes(cache[m], pctCanal))
+    return { ...somarMeses(porMes), porMes }
+  }, [cache, pctCanal, de, ate])
+
+  const th = { padding: '7px 8px', textAlign: 'right', fontSize: 11, color: 'var(--gray-500)', fontWeight: 700, whiteSpace: 'nowrap' }
+  const td = { padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }
+  const pc = (v, b) => b ? fmtPct(v / b) : '—'
+  const cel = (v, b) => emPct ? pc(v, b) : fmt(v, 0)
+  const soma = (ls, k) => ls.reduce((s, x) => s + (x[k] || 0), 0)
+
+  let corpo = null
+  if (res) {
+    const totalContrib = soma(res.linhas, 'contrib'), totalBruta = soma(res.linhas, 'bruta')
+    const grupos = GRUPOS_CANAL.map(g => ({ ...g, linhas: res.linhas.filter(x => g.canais.includes(x.canal)).sort((a, b) => b.bruta - a.bruta) }))
+    const semGrupo = res.linhas.filter(x => !GRUPOS_CANAL.some(g => g.canais.includes(x.canal)))
+    if (semGrupo.length) grupos.push({ id: 'sem', nome: 'Outros', linhas: semGrupo })
+    const planoDe = Object.fromEntries(res.plano.map(p => [p.id, p]))
+    const comumPor = {}
+    for (const [k, val] of Object.entries(res.comum)) {
+      if (Math.abs(val) < 0.5) continue
+      const g = k === '_sem' ? 'vo' : planoDe[k]?.grupo || 'vo', chave = ORDEM_COMUM.includes(g) ? (g === 'fm' ? 'vm' : g) : 'vo'
+      ;(comumPor[chave] ||= []).push({ k, nome: k === '_sem' ? 'Sem classificação' : planoDe[k]?.nome || k, val })
+    }
+    const totalComum = Object.values(res.comum).reduce((s, v) => s + v, 0)
+    const lucro = totalContrib - totalComum, dif = lucro - res.ll
+    const margemMedia = totalBruta ? totalContrib / totalBruta : 0
+    const linhaCanal = (x, sub) => {
+      const pp = x.pedidos > 0 ? x.contrib / x.pedidos : null
+      return (
+        <tr key={x.canal} style={{ borderTop: '1px solid var(--gray-100)', ...(sub ? { fontWeight: 800, background: 'var(--gray-50)' } : {}) }}>
+          <td style={{ ...td, textAlign: 'left', fontWeight: sub ? 800 : 600, paddingLeft: sub ? 8 : 18 }}>{x.canal}</td>
+          <td style={td}>{x.pedidos ? fmt(x.pedidos, 0) : '—'}</td>
+          <td style={td}>{fmt(x.bruta, 0)}</td>
+          {COLUNAS.slice(1).map(col => <td key={col.id} style={td}>{Math.abs(x[col.id]) < 0.5 ? '—' : cel(-x[col.id], x.bruta)}</td>)}
+          <td style={{ ...td, fontWeight: 800, color: x.contrib < 0 ? 'var(--danger)' : undefined }}>{fmt(x.contrib, 0)}</td>
+          <td style={{ ...td, fontWeight: 700 }}>{pc(x.contrib, x.bruta)}</td>
+          <td style={td}>{pp == null ? '—' : fmt(pp, 2)}</td>
+          <td style={td}>{pc(x.contrib, totalContrib)}</td>
+        </tr>
+      )
+    }
+    const subtotal = (nome, ls) => {
+      const s = { canal: nome, pedidos: soma(ls, 'pedidos'), contrib: soma(ls, 'contrib') }
+      for (const col of COLUNAS) s[col.id] = soma(ls, col.id)
+      return s
+    }
+    corpo = (
+      <>
+        <div className="card" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 1150 }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--gray-200)' }}>
+                <th style={{ ...th, textAlign: 'left' }}>Canal / loja</th><th style={th}>Pedidos</th>
+                {COLUNAS.map(col => <th key={col.id} style={th} title={col.dica}>{col.nome}</th>)}
+                <th style={th} title="Receita bruta menos tudo o que o canal causou: sobra para pagar marketing de marca, produção e administrativo">Contribuição</th>
+                <th style={th}>% da receita</th><th style={th}>Por pedido</th><th style={th}>Peso</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grupos.filter(g => g.linhas.length).map(g => [
+                ...(g.linhas.length > 1 ? g.linhas.map(x => linhaCanal(x)) : []),
+                linhaCanal(subtotal(g.linhas.length > 1 ? `${g.nome}` : g.linhas[0].canal, g.linhas), true),
+              ])}
+              {linhaCanal(subtotal('Todos os canais', res.linhas), true)}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="card card-pad" style={{ fontSize: 13 }}>
+          <div style={{ fontWeight: 800, marginBottom: 6 }}>Da contribuição dos canais ao lucro</div>
+          <table style={{ borderCollapse: 'collapse', minWidth: 420 }}>
+            <tbody>
+              <tr><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>Contribuição dos canais</td><td style={{ ...td, fontWeight: 700 }}>{fmt(totalContrib, 0)}</td><td style={{ ...td, color: 'var(--gray-500)' }}>{pc(totalContrib, totalBruta)}</td></tr>
+              {ORDEM_COMUM.filter(g => comumPor[g]).map(g => {
+                const tot = comumPor[g].reduce((s, x) => s + x.val, 0)
+                return [
+                  <tr key={g} style={{ borderTop: '1px solid var(--gray-100)', cursor: 'pointer' }} onClick={() => setAberto(a => ({ ...a, [g]: !a[g] }))}>
+                    <td style={{ ...td, textAlign: 'left' }}>{aberto[g] ? <ChevronDown size={12} /> : <ChevronRight size={12} />} {NOME_COMUM[g]}</td>
+                    <td style={td}>{fmt(-tot, 0)}</td><td style={{ ...td, color: 'var(--gray-500)' }}>{pc(tot, totalBruta)}</td>
+                  </tr>,
+                  ...(aberto[g] ? comumPor[g].sort((a, b) => b.val - a.val).map(x => (
+                    <tr key={g + x.k}><td style={{ ...td, textAlign: 'left', paddingLeft: 30, color: 'var(--gray-600)' }}>{x.nome}</td><td style={{ ...td, color: 'var(--gray-600)' }}>{fmt(-x.val, 0)}</td><td /></tr>
+                  )) : []),
+                ]
+              })}
+              <tr style={{ borderTop: '2px solid var(--gray-300)', fontWeight: 800 }}>
+                <td style={{ ...td, textAlign: 'left' }}>Lucro líquido</td><td style={{ ...td, color: lucro < 0 ? 'var(--danger)' : undefined }}>{fmt(lucro, 0)}</td><td style={{ ...td, color: 'var(--gray-500)' }}>{pc(lucro, totalBruta)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style={{ marginTop: 8, fontSize: 12, color: Math.abs(dif) > 1 ? 'var(--danger)' : 'var(--gray-600)', lineHeight: 1.6 }}>
+            {Math.abs(dif) > 1 ? <>⚠️ Não bate com a DRE: lucro da DRE R$ {fmt(res.ll, 0)}, diferença R$ {fmt(dif, 2)}.</> : <>✓ Bate com o lucro da DRE de competência (R$ {fmt(res.ll, 0)}).</>}
+            {margemMedia > 0 && totalComum > 0 && <> Com a contribuição média de {fmtPct(margemMedia)}, o comum de R$ {fmt(totalComum / meses.length, 0)}/mês só se paga com <b>R$ {fmt(totalComum / meses.length / margemMedia, 0)}/mês</b> de receita bruta (hoje R$ {fmt(totalBruta / meses.length, 0)}/mês).</>}
+          </div>
+        </div>
+
+        <details className="card card-pad" style={{ fontSize: 12, color: 'var(--gray-600)', lineHeight: 1.6 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Como cada custo vai para o canal</summary>
+          <ul style={{ margin: '6px 0 0 18px' }}>
+            <li>Receita, descontos e comissões: o faturamento de cada loja. Anúncios da plataforma (iFood Ads): a loja do anúncio.</li>
+            <li>DAS: pela receita bruta. CMV do mês (fechamento de estoque, sem os produtos que saíram sem venda): dividido pelo % de custo de cada canal × receita bruta (o % é editável na estimativa abaixo).</li>
+            <li>Embalagem de envio: pedidos de cada loja de delivery × R$ {fmt(res.porMes[0]?.envioPorPedido || 0, 2)}; o resto vai para Site, Clube e Mercado Livre.</li>
+            <li>Frete: Correios para Maringá (CEP 870) e motoboy GoBoy → iFood PR; Lalamove 90% Site e Clube, 10% reposição das lojas de SP; o resto → Site e Clube pela receita.</li>
+            <li>Lojas: Oakberry → lojas BV (iFood, 99, Keeta, Anota.AI); Darkstore (aluguel e comissão) → lojas BK; Dinoberry → iFood ZN; Saipos → delivery.</li>
+            <li>Site: Shopify (sistema, apps, taxa por transação), Frenet, Pix do site; Pagar.me → Site e Clube. Ativação: degustação e premiação.</li>
+            <li>Mídia paga, influenciadores, agência e equipe de marketing ficam no marketing de marca, sem rateio: levam gente para o site e para o delivery.</li>
+          </ul>
+        </details>
+      </>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="card card-pad">
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 320px' }}>
+            <div style={{ fontWeight: 800, fontSize: 14 }}>Resultado por canal e por loja</div>
+            <div style={{ fontSize: 12, color: 'var(--gray-500)', lineHeight: 1.5 }}>
+              A DRE de competência aberta por canal: cada canal com tudo o que ele causa (promoção, taxas, imposto, CMV, envio,
+              frete, aluguel da loja). O que é de todos (marketing de marca, produção, administrativo) fica embaixo, sem rateio. Desde {rotuloMes(PRIMEIRO_MES_SISTEMA)}.
+            </div>
+          </div>
+          <select className="form-input" value={de} onChange={e => { setDe(e.target.value); if (e.target.value > ate) setAte(e.target.value) }} style={{ width: 110 }}>
+            {todos.map(m => <option key={m} value={m}>{rotuloMes(m)}</option>)}
+          </select>
+          <span style={{ fontSize: 12, color: 'var(--gray-500)' }}>a</span>
+          <select className="form-input" value={ate} onChange={e => { setAte(e.target.value); if (e.target.value < de) setDe(e.target.value) }} style={{ width: 110 }}>
+            {todos.map(m => <option key={m} value={m}>{rotuloMes(m)}</option>)}
+          </select>
+          <button className="btn btn-ghost btn-sm" onClick={() => setEmPct(p => !p)}>{emPct ? 'Ver em R$' : 'Ver em % da receita'}</button>
+        </div>
+        {res?.porMes?.some(r => r.cmvProvisorio) && <div className="alert-banner info" style={{ marginTop: 10 }}>CMV provisório: o estoque deste mês ainda não foi fechado.</div>}
+        {erro && <div className="alert-banner danger" style={{ marginTop: 10 }}>{erro}</div>}
+      </div>
+      {!res ? <div className="card card-pad" style={{ color: 'var(--gray-500)' }}><RefreshCw size={14} className="spin" /> Carregando…</div> : corpo}
+      <details>
+        <summary style={{ fontSize: 12, color: 'var(--gray-500)', cursor: 'pointer' }}>Estimativa antiga (todos os meses, inclusive os da planilha) e % de custo de cada canal</summary>
+        <div style={{ marginTop: 8 }}><TelaMargem /></div>
+      </details>
+    </div>
+  )
 }
 
 // ── Margem por canal (competência das receitas + CMV teórico) ────────────────
