@@ -126,15 +126,18 @@ function lerTabela(rows) {
   if (linhas.length > 1 && linhas[0].data > linhas.at(-1).data) linhas.reverse()
   // saldo antes da 1ª linha: saldo linha a linha (Inter) ou saldo do fim do dia (C6, pela data contábil)
   let saldoIni = null, como = null
-  const comSaldo = linhas.filter(l => l.saldo != null)
-  if (comSaldo.length === linhas.length && linhas.length) {
+  // linhas do fim sem saldo (C6: lançamento do último dia com data contábil no mês seguinte) ficam fora da conta do saldo
+  let fimSaldo = linhas.length
+  while (fimSaldo > 0 && linhas[fimSaldo - 1].saldo == null) fimSaldo--
+  const base = linhas.slice(0, fimSaldo)
+  if (base.length && base.every(l => l.saldo != null)) {
     let ok = 0
-    for (let i = 1; i < linhas.length; i++) if (Math.abs(linhas[i - 1].saldo + linhas[i].valor - linhas[i].saldo) < 0.011) ok++
-    if (linhas.length === 1 || ok >= (linhas.length - 1) * 0.95) { saldoIni = r2(linhas[0].saldo - linhas[0].valor); como = 'saldo linha a linha' }
+    for (let i = 1; i < base.length; i++) if (Math.abs(base[i - 1].saldo + base[i].valor - base[i].saldo) < 0.011) ok++
+    if (base.length === 1 || ok >= (base.length - 1) * 0.95) { saldoIni = r2(base[0].saldo - base[0].valor); como = 'saldo linha a linha' }
     else {
       for (const k of ['dataSaldo', 'data']) {
         const dias = []
-        for (const l of linhas) { const d = l[k] || l.data, u = dias.at(-1); if (u && u.d === d) { u.mov += l.valor; u.s = l.saldo } else dias.push({ d, mov: l.valor, s: l.saldo }) }
+        for (const l of base) { const d = l[k] || l.data, u = dias.at(-1); if (u && u.d === d) { u.mov += l.valor; u.s = l.saldo } else dias.push({ d, mov: l.valor, s: l.saldo }) }
         if (dias.some((x, i) => i && x.d < dias[i - 1].d)) continue
         let quebras = 0
         for (let i = 1; i < dias.length; i++) if (Math.abs(dias[i - 1].s + dias[i].mov - dias[i].s) > 0.011) quebras++
