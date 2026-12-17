@@ -33,6 +33,7 @@ export function DescItem({ x }) {
   if (x.tipo === 'rateio') return <>Rateio: {x.r.descricao} <span className="pill neutral">parcela {x.parcela}/{x.r.parcelas}</span></>
   if (x.tipo === 'planilha') return <>DRE gerencial (planilha): {x.p.descricao} <span className="pill neutral">linha {x.p.linha}</span></>
   if (x.tipo === 'cmvmkt') return <>Produtos sem venda: {x.g.nome} ({x.g.pedidos} pedido(s), custo da ficha)</>
+  if (x.tipo === 'anuncio') return <>Anúncios {x.x.canal} {x.x.unidade} (descontados do repasse)</>
   const l = x.l
   return <>
     <span style={{ color: 'var(--gray-500)' }}>{x.tipo === 'pagar' ? `comp. ${dt(l.competencia)} · venc. ${dt(l.vencimento)}` : `${dt(l.data)} · ${l.banco}`}</span> · <b>{l.nome || '—'}</b>

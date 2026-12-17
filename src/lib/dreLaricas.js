@@ -76,6 +76,9 @@ export async function carregarMes(mes, { semProvisorio = false } = {}) {
   let rateios = [], fretes = []
   try { rateios = await buscarTudo(() => supabase.from('dre_rateios').select('*').order('mes_inicio')) } catch { /* dre_laricas_2.sql não aplicado */ }
   try { fretes = await buscarTudo(() => supabase.from('dre_fretes').select('origem, data, valor, documento').eq('mes', mes).order('data')) } catch { /* dre_laricas_3.sql não aplicado */ }
+  // anúncios das plataformas descontados do repasse (iFood: campo marketing do faturamento): despesa de mídia
+  let anuncios = []
+  try { anuncios = await buscarTudo(() => supabase.from('dre_canal_competencia').select('canal, unidade, marketing').eq('mes', mes).gt('marketing', 0)) } catch { anuncios = [] }
   // CMV: fechado (congelado) ou, no mês aberto, o provisório calculado agora
   let cmv = fech, cmvProvisorio = false
   const daPlanilha = !!dreMes.find(r => r.visao === 'competencia')?.extras?.planilha?.linhas?.length
@@ -85,7 +88,7 @@ export async function carregarMes(mes, { semProvisorio = false } = {}) {
   }
   const visao = v => dreMes.find(r => r.visao === v) || null
   return {
-    mes, plano, regras, classif, pagar, caixa, receitas, manuais, cmv, cmvProvisorio, rateios, fretes,
+    mes, plano, regras, classif, pagar, caixa, receitas, manuais, cmv, cmvProvisorio, rateios, fretes, anuncios,
     saldos: saldos.filter(s => s.mes === mes), saldosAnt: saldos.filter(s => s.mes === ant),
     comp: visao('competencia'), cx: visao('caixa'),
     envioPorPedido: parseFloat(cfg?.data?.find(x => x.chave === 'dre_embalagem_envio')?.valor) || 1.75,
@@ -224,6 +227,8 @@ export function montar(d, visao) {
     for (const f of d.fretes || []) { const o = porOrigem[f.origem] ||= { origem: f.origem, envios: 0, valor: 0, docs: new Set() }; o.envios++; o.valor += +f.valor; o.docs.add(f.documento) }
     for (const o of Object.values(porOrigem)) add('vc.frete', Math.round(o.valor * 100) / 100, { tipo: 'frete', f: { ...o, docs: [...o.docs] } })
     for (const r of d.rateios || []) { const p = parcelaDoMes(r, d.mes); if (p) add(r.conta, p.valor, { tipo: 'rateio', r, parcela: p.n }) }
+    // anúncio da plataforma (ex.: iFood Ads) sai do repasse: a receita do canal fica com ele dentro, a despesa vai para a mídia
+    for (const x of d.anuncios || []) if (+x.marketing) add(planoDe['vm.midia'] ? 'vm.midia' : 'vm.outros', +x.marketing, { tipo: 'anuncio', x })
     for (const g of d.comp?.extras?.cmv_marketing || []) {
       const conta = planoDe[g.conta] ? g.conta : 'vm.outros'
       if (g.mp) add('cmv.mp', -g.mp, { tipo: 'cmvmkt', g })
@@ -487,11 +492,29 @@ export async function repassesPagarme(mes) {
   return Math.round(ls.filter(l => /pagar\.?me|stone/i.test(`${l.nome || ''} ${l.historico || ''}`)).reduce((t, l) => t + +l.valor, 0) * 100) / 100
 }
 
-// Correios a pagar numa data: envios até a data cuja fatura vence depois dela (ou ainda sem vencimento)
+// Correios a pagar numa data: envios até a data cuja fatura não estava paga nela. Paga = vencimento já passou, ou
+// (fatura sem vencimento no sistema) um pagamento aos Correios no caixa com o valor da fatura até essa data.
 export async function correiosAPagarEm(data) {
   try {
-    const ls = await buscarTudo(() => supabase.from('dre_fretes').select('valor, data, vencimento').eq('origem', 'correios').lte('data', data).or(`vencimento.gt.${data},vencimento.is.null`).order('data'))
-    return Math.round(ls.reduce((t, l) => t + +l.valor, 0) * 100) / 100
+    const [ls, pags] = await Promise.all([
+      buscarTudo(() => supabase.from('dre_fretes').select('valor, data, vencimento, documento').eq('origem', 'correios').lte('data', data).order('data')),
+      buscarTudo(() => supabase.from('dre_caixa_lancamentos').select('data, valor, nome').eq('tipo', 'despesa').ilike('nome', '%correios%').order('data')),
+    ])
+    const totalDoc = {}
+    for (const l of ls) totalDoc[l.documento] = (totalDoc[l.documento] || 0) + +l.valor
+    // fatura inteira (não só até a data): o total vem de todos os envios dela
+    const docs = [...new Set(ls.filter(l => !l.vencimento).map(l => l.documento))]
+    if (docs.length) {
+      const todos = await buscarTudo(() => supabase.from('dre_fretes').select('valor, documento').eq('origem', 'correios').in('documento', docs))
+      for (const d of docs) totalDoc[d] = todos.filter(l => l.documento === d).reduce((t, l) => t + +l.valor, 0)
+    }
+    const usados = new Set(), pagaEm = {}
+    for (const d of docs) {
+      const p = pags.find((x, i) => !usados.has(i) && Math.abs(+x.valor - totalDoc[d]) < 1 && (usados.add(i) || true))
+      if (p) pagaEm[d] = p.data
+    }
+    const aberta = l => l.vencimento ? l.vencimento > data : !(pagaEm[l.documento] && pagaEm[l.documento] <= data)
+    return Math.round(ls.filter(aberta).reduce((t, l) => t + +l.valor, 0) * 100) / 100
   } catch { return null }   // antes do dre_laricas_5.sql (sem vencimento): fica faltando
 }
 
