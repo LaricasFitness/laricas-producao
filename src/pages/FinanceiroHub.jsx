@@ -108,7 +108,7 @@ function TelaResultadoCanal() {
   const [cache, setCache] = useState({})
   const [pctCanal, setPctCanal] = useState(null)
   const [erro, setErro] = useState(null)
-  const [emPct, setEmPct] = useState(false)
+  const [modo, setModo] = useState('rs')   // rs | receita | contrib (% da contribuição total)
   const [aberto, setAberto] = useState({})
   const meses = todos.filter(m => m >= de && m <= ate)
 
@@ -132,7 +132,6 @@ function TelaResultadoCanal() {
   const th = { padding: '7px 8px', textAlign: 'right', fontSize: 11, color: 'var(--gray-500)', fontWeight: 700, whiteSpace: 'nowrap' }
   const td = { padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }
   const pc = (v, b) => b ? fmtPct(v / b) : '—'
-  const cel = (v, b) => emPct ? pc(v, b) : fmt(v, 0)
   const soma = (ls, k) => ls.reduce((s, x) => s + (x[k] || 0), 0)
 
   let corpo = null
@@ -151,6 +150,8 @@ function TelaResultadoCanal() {
     const totalComum = Object.values(res.comum).reduce((s, v) => s + v, 0)
     const lucro = totalContrib - totalComum, dif = lucro - res.ll
     const margemMedia = totalBruta ? totalContrib / totalBruta : 0
+    const cel = (v, b) => modo === 'receita' ? pc(v, b) : modo === 'contrib' ? pc(v, totalContrib) : fmt(v, 0)
+    const tdc = { ...td, color: 'var(--gray-500)' }
     const linhaCanal = (x, sub) => {
       const pp = x.pedidos > 0 ? x.contrib / x.pedidos : null
       return (
@@ -196,23 +197,24 @@ function TelaResultadoCanal() {
 
         <div className="card card-pad" style={{ fontSize: 13 }}>
           <div style={{ fontWeight: 800, marginBottom: 6 }}>Da contribuição dos canais ao lucro</div>
-          <table style={{ borderCollapse: 'collapse', minWidth: 420 }}>
+          <table style={{ borderCollapse: 'collapse', minWidth: 520 }}>
+            <thead><tr><th style={{ ...th, textAlign: 'left' }} /><th style={th}>R$</th><th style={th}>% da receita</th><th style={th} title="Quanto de cada R$ 100 de contribuição dos canais esta linha consome">% da contribuição</th></tr></thead>
             <tbody>
-              <tr><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>Contribuição dos canais</td><td style={{ ...td, fontWeight: 700 }}>{fmt(totalContrib, 0)}</td><td style={{ ...td, color: 'var(--gray-500)' }}>{pc(totalContrib, totalBruta)}</td></tr>
+              <tr><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>Contribuição dos canais</td><td style={{ ...td, fontWeight: 700 }}>{fmt(totalContrib, 0)}</td><td style={tdc}>{pc(totalContrib, totalBruta)}</td><td style={{ ...td, fontWeight: 700 }}>100,0%</td></tr>
               {ORDEM_COMUM.filter(g => comumPor[g]).map(g => {
                 const tot = comumPor[g].reduce((s, x) => s + x.val, 0)
                 return [
                   <tr key={g} style={{ borderTop: '1px solid var(--gray-100)', cursor: 'pointer' }} onClick={() => setAberto(a => ({ ...a, [g]: !a[g] }))}>
                     <td style={{ ...td, textAlign: 'left' }}>{aberto[g] ? <ChevronDown size={12} /> : <ChevronRight size={12} />} {NOME_COMUM[g]}</td>
-                    <td style={td}>{fmt(-tot, 0)}</td><td style={{ ...td, color: 'var(--gray-500)' }}>{pc(tot, totalBruta)}</td>
+                    <td style={td}>{fmt(-tot, 0)}</td><td style={tdc}>{pc(tot, totalBruta)}</td><td style={{ ...td, fontWeight: 700 }}>{pc(-tot, totalContrib)}</td>
                   </tr>,
                   ...(aberto[g] ? comumPor[g].sort((a, b) => b.val - a.val).map(x => (
-                    <tr key={g + x.k}><td style={{ ...td, textAlign: 'left', paddingLeft: 30, color: 'var(--gray-600)' }}>{x.nome}</td><td style={{ ...td, color: 'var(--gray-600)' }}>{fmt(-x.val, 0)}</td><td /></tr>
+                    <tr key={g + x.k}><td style={{ ...td, textAlign: 'left', paddingLeft: 30, color: 'var(--gray-600)' }}>{x.nome}</td><td style={{ ...td, color: 'var(--gray-600)' }}>{fmt(-x.val, 0)}</td><td style={tdc}>{pc(x.val, totalBruta)}</td><td style={{ ...td, color: 'var(--gray-600)' }}>{pc(-x.val, totalContrib)}</td></tr>
                   )) : []),
                 ]
               })}
               <tr style={{ borderTop: '2px solid var(--gray-300)', fontWeight: 800 }}>
-                <td style={{ ...td, textAlign: 'left' }}>Lucro líquido</td><td style={{ ...td, color: lucro < 0 ? 'var(--danger)' : undefined }}>{fmt(lucro, 0)}</td><td style={{ ...td, color: 'var(--gray-500)' }}>{pc(lucro, totalBruta)}</td>
+                <td style={{ ...td, textAlign: 'left' }}>Lucro líquido</td><td style={{ ...td, color: lucro < 0 ? 'var(--danger)' : undefined }}>{fmt(lucro, 0)}</td><td style={tdc}>{pc(lucro, totalBruta)}</td><td style={td}>{pc(lucro, totalContrib)}</td>
               </tr>
             </tbody>
           </table>
@@ -256,7 +258,9 @@ function TelaResultadoCanal() {
           <select className="form-input" value={ate} onChange={e => { setAte(e.target.value); if (e.target.value < de) setDe(e.target.value) }} style={{ width: 110 }}>
             {todos.map(m => <option key={m} value={m}>{rotuloMes(m)}</option>)}
           </select>
-          <button className="btn btn-ghost btn-sm" onClick={() => setEmPct(p => !p)}>{emPct ? 'Ver em R$' : 'Ver em % da receita'}</button>
+          <select className="form-input" value={modo} onChange={e => setModo(e.target.value)} style={{ width: 190 }} title="Como mostrar os custos de cada canal">
+            <option value="rs">Custos em R$</option><option value="receita">% da receita do canal</option><option value="contrib">% da contribuição total</option>
+          </select>
         </div>
         {res?.porMes?.some(r => r.cmvProvisorio) && <div className="alert-banner info" style={{ marginTop: 10 }}>CMV provisório: o estoque deste mês ainda não foi fechado.</div>}
         {erro && <div className="alert-banner danger" style={{ marginTop: 10 }}>{erro}</div>}
