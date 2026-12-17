@@ -334,6 +334,44 @@ async function pagarme(caminho) {
   if (!r.ok) throw new Error(`Pagar.me: ${j.message || r.status}${r.status === 401 ? ' (confira a PAGARME_SECRET_KEY na Vercel)' : ''}`)
   return j
 }
+async function mercadopago(caminho) {
+  const r = await fetch(`https://api.mercadopago.com/${caminho}`, { headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`, Accept: 'application/json' } })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(`Mercado Pago: ${j.message || r.status}${r.status === 401 ? ' (confira o MERCADOPAGO_ACCESS_TOKEN na Vercel)' : ''}`)
+  return j
+}
+// Diagnóstico do Mercado Pago num período [de, ate): conta, saldo de hoje, pagamentos (por status e meio, com
+// o líquido recebido) e relatórios de liberação já existentes. Só contagens e totais, nada de dados de clientes.
+async function diagMercadoPago(de, ate) {
+  const out = {}
+  const tenta = async (k, fn) => { try { out[k] = await fn() } catch (e) { out[k] = { erro: e.message } } }
+  let uid = null
+  await tenta('conta', async () => { const u = await mercadopago('users/me'); uid = u.id; return { id: u.id, site: u.site_id } })
+  if (uid) await tenta('saldo', async () => {
+    const b = await mercadopago(`users/${uid}/mercadopago_account/balance`)
+    return { disponivel: b.available_balance, indisponivel: b.unavailable_balance, total: b.total_amount, campos: Object.keys(b) }
+  })
+  await tenta('pagamentos', async () => {
+    const porGrupo = {}
+    let n = 0
+    for (let off = 0; off < 10000; off += 100) {
+      const q = new URLSearchParams({ range: 'date_created', begin_date: `${de}T00:00:00.000-03:00`, end_date: `${ate}T00:00:00.000-03:00`, sort: 'date_created', criteria: 'asc', limit: '100', offset: String(off) })
+      const j = await mercadopago(`v1/payments/search?${q}`), r = j.results || []
+      for (const p of r) {
+        const k = `${p.status}|${p.payment_type_id}|${p.operation_type}`
+        const g = porGrupo[k] = porGrupo[k] || { n: 0, bruto: 0, liquido: 0, liberado: 0 }
+        g.n++; g.bruto += +p.transaction_amount || 0; g.liquido += +(p.transaction_details?.net_received_amount) || 0
+        if (p.money_release_status === 'released') g.liberado += +(p.transaction_details?.net_received_amount) || 0
+      }
+      n += r.length
+      if (r.length < 100) break
+    }
+    for (const g of Object.values(porGrupo)) for (const c of ['bruto', 'liquido', 'liberado']) g[c] = Math.round(g[c] * 100) / 100
+    return { n, porGrupo }
+  })
+  await tenta('relatoriosLiberacao', async () => { const j = await mercadopago('v1/account/release_report/list'); return (Array.isArray(j) ? j : []).slice(0, 5).map(x => ({ arquivo: x.file_name, de: x.begin_date, ate: x.end_date })) })
+  return out
+}
 async function taxasPagarme(mes) {
   const [a, m] = mes.split('-').map(Number)
   const de = `${mes}-01`, ate = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10)
@@ -547,6 +585,13 @@ export default async function handler(req, res) {
       if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ erro: 'Mês inválido' })
       if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel (dashboard do Pagar.me › Desenvolvimento › Chaves › chave secreta sk_...).', semChave: true })
       return res.status(200).json(await taxasPagarme(mes))
+    }
+    if (acao === 'mercadopago') {
+      // Mercado Pago (só leitura): diagnóstico do que a API devolve com o token da aplicação
+      if (!process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(400).json({ erro: 'Falta configurar MERCADOPAGO_ACCESS_TOKEN na Vercel.', semChave: true })
+      const de = String(req.body.de || ''), ate = String(req.body.ate || '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
+      return res.status(200).json(await diagMercadoPago(de, ate))
     }
     if (acao === 'pagarmeLiquido') {
       const de = String(req.body.de || ''), ate = String(req.body.ate || '')
