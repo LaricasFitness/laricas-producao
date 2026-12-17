@@ -403,6 +403,9 @@ export const ITENS_PROVA = [
   { id: 'antecipadas', nome: 'Despesas antecipadas (rateios a apropriar)', lado: 1, auto: true },
   { id: 'pagar:bling', nome: 'Contas a pagar em aberto (Bling)', lado: -1, auto: true },
   { id: 'pagar:correios', nome: 'Correios a pagar (envios de faturas não vencidas)', lado: -1, auto: true },
+  // Contas que a DRE tira de outra fonte: a diferença entre o que entrou na DRE e o que foi pago
+  { id: 'pagar:midia', nome: 'Mídia (Meta e Google): consumida − paga', lado: -1, auto: true, variacao: true, calc: 'variação no mês: mídia da planilha da agência (DRE) − faturas de Tráfego Pago pagas no caixa' },
+  { id: 'pagar:compras', nome: 'Compras recebidas no estoque × contas a pagar delas', lado: -1, auto: true, variacao: true, calc: 'variação no mês: entradas de estoque (matéria-prima e revenda) − contas a pagar dessas compras com competência no mês (mercadoria que chegou num mês e foi faturada em outro)' },
 ]
 
 // Saldo a apropriar dos rateios no fim de `mes`
@@ -414,7 +417,8 @@ export const antecipadasEm = (rateios, mes) => (rateios || []).filter(r => r.mes
 // Contas a pagar (ou a receber) em aberto numa data: competência até a data e ainda não pagas nela
 // (em aberto hoje, ou pagas depois da data). Provisão dos Correios fica fora: vem de pagar:correios.
 // Contas a receber: só revenda e venda direta (as plataformas vêm do painel de cada uma).
-export async function abertoEm(tipo, data, pagasDepois) {
+// `fora(conta)`: contas que a DRE não usa (só no caixa: fretes de carteira, Tráfego Pago) ficam fora do saldo.
+export async function abertoEm(tipo, data, pagasDepois, fora) {
   const tabela = tipo === 'pagar' ? 'dre_contas_competencia' : 'dre_receber_competencia'
   const cols = 'id_bling, competencia, valor, situacao, nome, categoria'
   const abertas = await buscarTudo(() => supabase.from(tabela).select(cols).lte('competencia', data).not('situacao', 'in', '("Pago","pago")').order('id_bling'))
@@ -426,6 +430,7 @@ export async function abertoEm(tipo, data, pagasDepois) {
     vistos.add(c.id_bling)
     if (tipo === 'pagar' && /correios/i.test(c.nome || '') && /frete/i.test(c.categoria || '')) continue
     if (tipo === 'receber' && !/revenda|venda direta/i.test(c.categoria || '')) continue
+    if (fora && fora(c)) continue
     lista.push(c)
   }
   return { saldo: Math.round(lista.reduce((t, c) => t + +c.valor, 0) * 100) / 100, n: lista.length, parciais: lista.filter(c => /parcial/i.test(c.situacao || '')).length }

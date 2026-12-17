@@ -514,14 +514,21 @@ export default async function handler(req, res) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
       const db = banco(), tk = await tokenBling(db)
       const contas = [], vistos = new Set()
-      for (let pg = 1; pg <= 40; pg++) {
-        // contas a pagar filtram por dataPagamento*; contas a receber usam tipoFiltroData=R (data de recebimento) com
-        // dataInicial/dataFinal. Mandar dataPagamento* no receber era ignorado e voltava todas as contas.
-        const filtro = tipo === 'pagar' ? { dataPagamentoInicial: de, dataPagamentoFinal: ate } : { tipoFiltroData: 'R', dataInicial: de, dataFinal: ate }
-        const d = (await bling(tk, `/contas/${tipo}?${qs({ pagina: pg, limite: 100, ...filtro })}`))?.data || []
-        let novos = 0
-        for (const c of d) if (!vistos.has(String(c.id))) { vistos.add(String(c.id)); novos++; contas.push({ id: String(c.id), valor: Number(c.valor) || 0, situacao: Number(c.situacao) || null }) }
-        if (d.length < 100 || !novos) break
+      const dia = (s, n) => new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+      // Em janelas de 7 dias, e só para quando a página vem vazia: com filtro de data o Bling devolve páginas com
+      // menos de `limite` contas mesmo havendo mais (parar no "< 100" perdia contas: nov/26 inteiro voltava 98 e
+      // deixava de fora salários, aluguel e DAS de outubro pagos em novembro).
+      for (let ini = de; ini <= ate; ini = dia(ini, 7)) {
+        const fimJ = dia(ini, 6) < ate ? dia(ini, 6) : ate
+        for (let pg = 1; pg <= 40; pg++) {
+          // contas a pagar filtram por dataPagamento*; contas a receber usam tipoFiltroData=R (data de recebimento) com
+          // dataInicial/dataFinal. Mandar dataPagamento* no receber era ignorado e voltava todas as contas.
+          const filtro = tipo === 'pagar' ? { dataPagamentoInicial: ini, dataPagamentoFinal: fimJ } : { tipoFiltroData: 'R', dataInicial: ini, dataFinal: fimJ }
+          const d = (await bling(tk, `/contas/${tipo}?${qs({ pagina: pg, limite: 100, ...filtro })}`))?.data || []
+          let novos = 0
+          for (const c of d) if (!vistos.has(String(c.id))) { vistos.add(String(c.id)); novos++; contas.push({ id: String(c.id), valor: Number(c.valor) || 0, situacao: Number(c.situacao) || null }) }
+          if (!d.length || !novos) break
+        }
       }
       return res.status(200).json({ tipo, de, ate, contas })
     }

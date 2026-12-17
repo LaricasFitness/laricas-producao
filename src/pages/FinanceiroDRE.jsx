@@ -284,13 +284,17 @@ function ProvaCompetencia({ d, fechado }) {
     const linha = (item, saldo_ini, saldo, detalhe) => rows.push({ mes: d.mes, item, saldo_ini, saldo, origem: 'auto', por, em: agora, detalhe: { ...detalhe, calculado_em: agora } })
     // repasses do mês seguinte ainda não caíram: o fim do mês fica provisório até ~10 dias depois
     const provisorio = hoje < new Date(Date.parse(fim) + 10 * 864e5).toISOString().slice(0, 10)
+    // contas a pagar que a DRE não usa (regra "só no caixa": fretes de carteira, Tráfego Pago): fora do saldo a pagar
+    const planoSo = new Set(d.plano.filter(p => p.so_caixa).map(p => p.id))
+    const soCaixa = c => { const k = classificar(c, 'pagar', d); return k.como !== 'manual' && (k.soCaixa || planoSo.has(k.conta)) }
     try {
       for (const tipo of ['pagar', 'receber']) {
         setOcupado(`Lendo no Bling as contas a ${tipo} pagas depois de ${dt(fimAnt)}…`)
         // pagas depois de cada data = estavam em aberto nela (o Bling filtra pela data de pagamento)
         const pagasIni = await chamarFin({ acao: 'pagas', tipo, de: mais1(fimAnt), ate: hoje })
         const pagasFim = await chamarFin({ acao: 'pagas', tipo, de: mais1(fim), ate: hoje })
-        const [i, f] = await Promise.all([abertoEm(tipo, fimAnt, pagasIni.contas.map(c => c.id)), abertoEm(tipo, fim, pagasFim.contas.map(c => c.id))])
+        const fora = tipo === 'pagar' ? soCaixa : null
+        const [i, f] = await Promise.all([abertoEm(tipo, fimAnt, pagasIni.contas.map(c => c.id), fora), abertoEm(tipo, fim, pagasFim.contas.map(c => c.id), fora)])
         linha(`${tipo}:bling`, i.saldo, f.saldo, { contas_ini: i.n, contas_fim: f.n, parciais: i.parciais + f.parciais })
       }
     } catch (e) { avisos.push(`Bling: ${erroMsg(e)}`) }
@@ -306,6 +310,17 @@ function ProvaCompetencia({ d, fechado }) {
       const [pm, rep] = await Promise.all([chamarFin({ acao: 'pagarmeLiquido', de: d.mes + '-01', ate: mais1(fim) }), repassesPagarme(d.mes)])
       linha('receber:pagarme', 0, Math.round((pm.liquido - rep) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: rep })
     } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
+    try {
+      // mídia: na DRE pela planilha da agência; no caixa pelas faturas de Tráfego Pago
+      const r2 = x => Math.round(x * 100) / 100
+      const midiaDre = (d.manuais || []).filter(m => m.conta === 'vm.midia').reduce((t, m) => t + +m.valor, 0)
+      const midiaPaga = d.caixa.filter(l => /tr[áa]fego pago/i.test(l.categoria || '')).reduce((t, l) => t - sinalCaixa(l) * (+l.valor), 0)
+      linha('pagar:midia', 0, r2(midiaDre - midiaPaga), { dre: r2(midiaDre), paga: r2(midiaPaga) })
+      // compras de estoque: o CMV usa a entrada no estoque; o saldo a pagar usa a competência da conta
+      const cc = conciliacaoCMV(d), entradas = cc.mp.compras + cc.revenda.compras
+      const contas = d.pagar.filter(l => ['cmv.mp', 'cmv.revenda'].includes(classificar(l, 'pagar', d).conta)).reduce((t, l) => t + +l.valor, 0)
+      linha('pagar:compras', 0, r2(entradas - contas), { entradas: r2(entradas), contas: r2(contas) })
+    } catch (e) { avisos.push(erroMsg(e)) }
     try {
       if (rows.length) { const { error } = await supabase.from('dre_balanco').upsert(rows, { onConflict: 'mes,item' }); if (error) throw error }
       await carregar()
@@ -349,7 +364,9 @@ function ProvaCompetencia({ d, fechado }) {
               {it.calc && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}><br />{it.calc}</span>}
               {it.detalhe?.contas_fim != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · {it.detalhe.contas_ini} → {it.detalhe.contas_fim} contas{it.detalhe.parciais ? ` (${it.detalhe.parciais} com pagamento parcial: valor cheio)` : ''}</span>}
               {it.detalhe?.liquido != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · líquido {brl(it.detalhe.liquido)} ({it.detalhe.recebiveis} recebíveis) − repasses {brl(it.detalhe.repasses)}</span>}
-              {it.detalhe?.recargas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · recargas {brl(it.detalhe.recargas)} − consumo {brl(it.detalhe.consumo)}</span>}</td>
+              {it.detalhe?.recargas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · recargas {brl(it.detalhe.recargas)} − consumo {brl(it.detalhe.consumo)}</span>}
+              {it.detalhe?.paga != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · na DRE {brl(it.detalhe.dre)} − paga {brl(it.detalhe.paga)}</span>}
+              {it.detalhe?.entradas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · entradas {brl(it.detalhe.entradas)} − contas {brl(it.detalhe.contas)}</span>}</td>
             <td style={{ textAlign: 'right' }}>{it.variacao ? <span style={{ fontSize: 11, color: 'var(--gray-500)' }}>variação →</span> : it.auto || fechado || form[it.id]?.iniTravado ? v(it.ini)
               : <input className="form-input" style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={form[it.id]?.ini ?? ''} onChange={e => setForm(f => ({ ...f, [it.id]: { ...f[it.id], ini: e.target.value } }))} />}</td>
             <td style={{ textAlign: 'right' }}>{it.auto || fechado ? v(it.fim)
