@@ -56,7 +56,8 @@ export const COLUNAS = [
   { id: 'cmv', nome: 'CMV', dica: 'CMV do mês (fechamento de estoque) dividido pelo % de custo de cada canal × receita bruta' },
   { id: 'envio', nome: 'Embalagem de envio' },
   { id: 'frete', nome: 'Frete e entrega' },
-  { id: 'diretos', nome: 'Outros diretos', dica: 'aluguel e comissão da loja, cartão, sistemas e apps do canal, ativação' },
+  { id: 'ponto', nome: 'Aluguel e ponto de venda', dica: 'aluguel da loja de delivery (Oakberry, Darkstore, Dinoberry) e degustação e premiação das ativações' },
+  { id: 'sist', nome: 'Sistemas e taxas de pagamento', dica: 'Shopify (plano, apps, taxa por transação), Frenet, Saipos, Pagar.me, Pix do site e cartão' },
 ]
 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -84,9 +85,10 @@ function destino(k, it, grupo) {
   if (it.tipo === 'frete') return { fretes: true, col: 'frete' }
   const t = textoItem(it), loja = lojaPeloTexto(t)
   if (k === 'vc.frete') return { lojas: LOJAS[loja === 'pr' ? 'pr' : 'ecom'], col: 'frete' }
-  if (k === 'vc.cartao') return { lojas: LOJAS[loja === 'site' || /mercado ?pago/.test(t) ? 'site' : loja === 'ecom' ? 'ecom' : 'cartao'], col: 'diretos' }
-  if (k === 'vm.ativ') return { lojas: LOJAS.ativ, col: 'diretos' }
-  if (loja) return { lojas: LOJAS[loja], col: k === 'vc.taxas' ? 'taxas' : 'diretos' }
+  if (k === 'vc.cartao') return { lojas: LOJAS[loja === 'site' || /mercado ?pago/.test(t) ? 'site' : loja === 'ecom' ? 'ecom' : 'cartao'], col: 'sist' }
+  if (k === 'vm.ativ') return { lojas: LOJAS.ativ, col: 'ponto' }
+  // loja física (aluguel do ponto) × sistemas e meios de pagamento do canal
+  if (loja) return { lojas: LOJAS[loja], col: k === 'vc.taxas' ? 'taxas' : ['bv', 'bk', 'zn', 'pr'].includes(loja) ? 'ponto' : 'sist' }
   return null
 }
 
