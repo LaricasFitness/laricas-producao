@@ -22,8 +22,31 @@ const qtd = n => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits:
 export const ordemPicking = (a, b) =>
   (envio(a) || 'zz').localeCompare(envio(b) || 'zz') || Number(a.numero) - Number(b.numero)
 
-const envio = p => [p.transportadora, p.servico].filter(Boolean).join(' · ')
+// Mercado Livre: Flex (a gente entrega) ou Agência (leva na agência). Pelo serviço do envio que o Bling
+// traz da venda: "Prioritario (507945)" é o Flex (conferido no painel do ML: custo de envio vira crédito e
+// aparece o entregador); os outros (Normal 100009, Normal ao endereço 515462, Prioritario 507946,
+// Retirada na agência 511949) vão pela agência. Serviço novo com "flex" no nome também conta como Flex.
+const SERVICOS_FLEX = /flex|\(507945\)/i
+export const tipoML = p => /mercado ?livre/i.test(p.loja || '') ? (SERVICOS_FLEX.test(p.servico || '') ? 'FLEX' : 'AGÊNCIA') : ''
+
+const semCodigo = s => String(s || '').replace(/\s*\(\d+\)\s*$/, '')
+const envio = p => {
+  const ml = tipoML(p)
+  if (ml) return [`Mercado Livre ${ml === 'FLEX' ? 'Flex' : 'Agência'}`, semCodigo(p.servico)].filter(Boolean).join(' · ')
+  return [p.transportadora, p.servico].filter(Boolean).join(' · ')
+}
 const limpo = t => String(t || '').trim()
+const normal = t => limpo(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ')
+
+// Selo preto com letra branca (ex.: FLEX / AGÊNCIA do Mercado Livre). Devolve a largura.
+function selo(doc, texto, x, yBase, s) {
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10 * s)
+  const w = doc.getTextWidth(texto) + 4 * s
+  doc.setFillColor(0); doc.roundedRect(x, yBase - 3.9 * s, w, 5.4 * s, 0.8, 0.8, 'F')
+  doc.setTextColor(255); doc.text(texto, x + 2 * s, yBase)
+  doc.setTextColor(0)
+  return w
+}
 
 // Observação interna: em preto e branco precisa saltar aos olhos → faixa preta + borda grossa + negrito
 function obsInterna(doc, texto, x, y, w, s) {
@@ -47,7 +70,13 @@ function desenhar(doc, p, qr, x, w, s = 1, parte = { itens: p.itens || [], inici
   let topo
   if (parte.inicio) {
     const q = 24 * s
-    if (qr) doc.addImage(qr, 'PNG', x + w - q, y, q, q)
+    // Cidade/UF de destino, discreta, em cima do QR (como no picking do Mercado Livre)
+    const local = [p.cidade, p.uf].filter(Boolean).join(' - ')
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5 * s); doc.setTextColor(60)
+    doc.text(doc.splitTextToSize(local || 'Cidade não informada', q + 18)[0], x + w, y + 2.6 * s, { align: 'right' })
+    doc.setTextColor(0)
+    const yQr = y + 4 * s
+    if (qr) doc.addImage(qr, 'PNG', x + w - q, yQr, q, q)
     doc.setFont('helvetica', 'bold'); doc.setFontSize(22 * s)
     doc.text(`#${p.numero}`, x, y + 8 * s)
     const larguraNum = doc.getTextWidth(`#${p.numero}`) + 4
@@ -55,17 +84,32 @@ function desenhar(doc, p, qr, x, w, s = 1, parte = { itens: p.itens || [], inici
     const datas = [fmtData(p.data), p.dataPrevista ? `prev. ${fmtData(p.dataPrevista)}` : '', p.nf ? 'NF emitida' : 'sem NF'].filter(Boolean).join('  ·  ')
     doc.text(doc.splitTextToSize(datas, Math.max(10, w - q - larguraNum - 2))[0], x + larguraNum, y + 7 * s)
     doc.setTextColor(0)
+    const larg = w - q - 4
+    // Quem recebe (nome da etiqueta de envio) em destaque; quem pagou (cobrança) embaixo, menor, se for outro
+    const nomeEnvio = limpo(p.nomeEnvio) || limpo(p.cliente) || '—'
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12 * s)
-    doc.text(doc.splitTextToSize(p.cliente || '—', w - q - 4)[0], x, y + 15 * s)
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10 * s)
-    const local = [p.cidade, p.uf].filter(Boolean).join('/')
-    doc.text(doc.splitTextToSize([envio(p) || 'Sem transportadora', local].filter(Boolean).join('  ·  '), w - q - 4)[0], x, y + 21 * s)
-    if (p.loja) {
-      doc.setFontSize(9 * s); doc.setTextColor(90)
-      doc.text(doc.splitTextToSize(`Loja: ${p.loja}`, w - q - 4)[0], x, y + 26 * s)
+    doc.text(doc.splitTextToSize(nomeEnvio, larg)[0], x, y + 15 * s)
+    let yy = y + 15 * s
+    if (limpo(p.cliente) && normal(p.cliente) !== normal(nomeEnvio)) {
+      yy += 4.3 * s
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5 * s); doc.setTextColor(90)
+      doc.text(doc.splitTextToSize(`Cobrança: ${limpo(p.cliente)}`, larg)[0], x, yy)
       doc.setTextColor(0)
     }
-    topo = y + 30 * s
+    // Envio: selo FLEX/AGÊNCIA no Mercado Livre, depois transportadora e serviço
+    yy += 5.6 * s
+    const ml = tipoML(p)
+    let xx = x
+    if (ml) xx += selo(doc, ml, x, yy, s) + 2 * s
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10 * s)
+    doc.text(doc.splitTextToSize(envio(p) || 'Sem transportadora', larg - (xx - x))[0], xx, yy)
+    if (p.loja) {
+      yy += 4.8 * s
+      doc.setFontSize(9 * s); doc.setTextColor(90)
+      doc.text(doc.splitTextToSize(`Loja: ${p.loja}`, larg)[0], x, yy)
+      doc.setTextColor(0)
+    }
+    topo = Math.max(yQr + q + 2 * s, yy + 4 * s)
     if (limpo(p.obsInterna)) topo += obsInterna(doc, limpo(p.obsInterna), x, topo, w, s) + 3 * s
   } else {
     // continuação: só o número, para não misturar as metades

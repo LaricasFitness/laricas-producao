@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
 import { RefreshCw, Download, Plus, X } from 'lucide-react'
 import { gerarPicking, ordemPicking } from '../lib/pickingPDF'
-import { pedidosForaDoPicking, incluirNoPickingDoDia } from '../lib/picking'
+import { pedidosForaDoPicking, incluirNoPickingDoDia, atualizarPickingDoBling } from '../lib/picking'
 
 // Logística › Expedição › Pickings: os pickings gerados ao fechar o planejamento de produção
 // (Produção › Planejamento › "PDF Produção"). O líder de expedição baixa o PDF do dia aqui.
 // "Incluir pedidos de hoje": pedido que sai no mesmo dia em que foi feito (produto em estoque) entra no
 // picking de hoje e sai num PDF só dos incluídos (src/lib/picking.js › incluirNoPickingDoDia).
+// "Atualizar": busca de novo no Bling os pedidos de um picking já salvo (src/lib/picking.js › atualizarPickingDoBling).
 
 const usuarioAtual = () => { try { return JSON.parse(sessionStorage.getItem('usuario'))?.nome || '' } catch { return '' } }
 const DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -85,6 +86,7 @@ export default function Pickings() {
   const [erro, setErro] = useState('')
   const [baixando, setBaixando] = useState(null)
   const [incluindo, setIncluindo] = useState(false)
+  const [atualizando, setAtualizando] = useState(null)   // { id, texto }
 
   async function carregar() {
     const { data, error } = await supabase.from('expedicao_pickings')
@@ -109,6 +111,18 @@ export default function Pickings() {
     } catch (e) {
       setErro('Não consegui gerar o PDF: ' + e.message)
     } finally { setBaixando(null) }
+  }
+
+  async function atualizar(pk) {
+    setAtualizando({ id: pk.id, texto: 'Buscando no Bling…' }); setErro('')
+    try {
+      const r = await atualizarPickingDoBling(pk.id, (feitos, total) => setAtualizando({ id: pk.id, texto: `Buscando no Bling… ${feitos}/${total}` }))
+      setLista(ls => ls.map(x => x.id === pk.id ? { ...x, pedidos: r.pedidos } : x))
+      setAtualizando({ id: pk.id, texto: `Atualizado: ${r.atualizados} de ${r.total} pedidos.`, fim: true })
+    } catch (e) {
+      setAtualizando(null)
+      setErro('Não consegui atualizar o picking: ' + e.message + (e.reconectar ? ' (conecte o Bling em Logística › Expedição)' : ''))
+    }
   }
 
   return (
@@ -138,10 +152,15 @@ export default function Pickings() {
                 Gerado {fmtQuando(pk.gerado_em)}{pk.gerado_por ? ` por ${pk.gerado_por}` : ''}
                 {pk.baixado_em ? ` · baixado ${fmtQuando(pk.baixado_em)}${pk.baixado_por ? ` por ${pk.baixado_por}` : ''}` : ' · ainda não baixado'}
               </div>
+              {atualizando?.id === pk.id && <div style={{ fontSize: 11, color: 'var(--purple)' }}>{atualizando.texto}</div>}
               {pk.faltando?.length > 0 && (
                 <div style={{ fontSize: 11, color: 'var(--warning, #b45309)' }}>Não achados no Bling: {pk.faltando.join(', ')}</div>
               )}
             </div>
+            <button className="btn btn-ghost btn-sm" onClick={() => atualizar(pk)} disabled={!n || (atualizando?.id === pk.id && !atualizando.fim)}
+              title="Busca de novo no Bling os pedidos deste picking (nome de envio, cidade, itens, observações)">
+              <RefreshCw size={13} className={atualizando?.id === pk.id && !atualizando.fim ? 'spin' : ''} /> Atualizar
+            </button>
             {inc > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={() => baixar(pk, true)} disabled={baixando === pk.id + '-inc'} title="PDF só dos pedidos incluídos no dia">
                 {baixando === pk.id + '-inc' ? <RefreshCw size={13} className="spin" /> : <Download size={13} />} Incluídos

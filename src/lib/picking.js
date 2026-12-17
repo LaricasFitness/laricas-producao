@@ -30,7 +30,7 @@ async function buscarNoBling(numeros, onProgresso) {
   // só o que o PDF e as etapas seguintes usam
   const guardar = pedidos.map(p => ({
     id: p.id, numero: p.numero, numeroLoja: p.numeroLoja, data: p.data, dataPrevista: p.dataPrevista || '', cliente: p.cliente, nf: p.nf,
-    transportadora: p.transportadora, servico: p.servico, cidade: p.cidade, uf: p.uf,
+    nomeEnvio: p.nomeEnvio || '', transportadora: p.transportadora, servico: p.servico, cidade: p.cidade, uf: p.uf,
     loja: nomeLoja(p, lojas), itens: p.itens, obs: p.obs, obsInterna: p.obsInterna,
   }))
   return { guardar, faltando }
@@ -53,6 +53,26 @@ export async function gerarPickingDoDia(dataProducao, numeros, geradoPor, onProg
   }, { onConflict: 'data_producao' })
   if (error) throw erroTabela(error)
   return { total: pedidos.length, faltando }
+}
+
+// Atualizar do Bling: busca de novo os mesmos pedidos de um picking já salvo (nome de envio, cidade, itens,
+// observações...) e regrava, mantendo o que as etapas seguintes marcaram em cada pedido (Sem NF, incluído no
+// dia). Pedido que sumiu do Bling continua com os dados de antes.
+export async function atualizarPickingDoBling(id, onProgresso) {
+  const { data: pk, error: e1 } = await supabase.from('expedicao_pickings').select('pedidos').eq('id', id).single()
+  if (e1) throw erroTabela(e1)
+  const antes = pk?.pedidos || []
+  const { guardar } = await buscarNoBling(antes.map(p => p.numero), onProgresso)
+  const novos = Object.fromEntries(guardar.map(p => [String(p.numero), p]))
+  const pedidos = antes.map(p => {
+    const n = novos[String(p.numero)]
+    if (!n) return p
+    const marcas = Object.fromEntries(['semNF', 'incluidoEm', 'incluidoPor'].filter(k => p[k] != null).map(k => [k, p[k]]))
+    return { ...n, ...marcas }
+  })
+  const { error } = await supabase.from('expedicao_pickings').update({ pedidos }).eq('id', id)
+  if (error) throw erroTabela(error)
+  return { pedidos, atualizados: guardar.length, total: antes.length }
 }
 
 // Pedidos Em aberto no Bling, feitos hoje ou ontem, que não estão em nenhum picking dos últimos 30 dias

@@ -90,7 +90,8 @@ function resumo(d) {
     numeroLoja: String(d.numeroLoja ?? ''),
     data: d.data || '',
     dataPrevista: /^\d{4}-\d{2}-\d{2}/.test(d.dataPrevista || '') && !String(d.dataPrevista).startsWith('0000') ? String(d.dataPrevista).slice(0, 10) : '',
-    cliente: d.contato?.nome || '',
+    cliente: d.contato?.nome || '',                   // cobrança (quem comprou)
+    nomeEnvio: d.transporte?.etiqueta?.nome || '',    // quem recebe (etiqueta de envio)
     lojaId: d.loja?.id || null,
     total: d.total ?? null,
     situacaoId: d.situacao?.id ?? null,
@@ -205,8 +206,29 @@ async function porNumero(tk, numeros) {
     }))
     for (const r of lote) r.p ? pedidos.push(r.p) : faltando.push(String(r.n))
   }
+  await cidadeDoContato(tk, pedidos)
   await notasShopify(pedidos)
   return { pedidos, faltando }
+}
+
+// Pedido sem etiqueta de envio (Lalamove, retirada, revenda lançada à mão): a cidade/UF do picking vem do
+// endereço do cadastro do cliente no Bling. Uma consulta por cliente.
+async function cidadeDoContato(tk, pedidos) {
+  const ids = [...new Set(pedidos.filter(p => !p.cidade && p.contatoId).map(p => String(p.contatoId)))]
+  const enderecos = {}
+  for (let i = 0; i < ids.length; i += 3) {
+    await Promise.all(ids.slice(i, i + 3).map(async id => {
+      try {
+        const e = (await bling(tk, `/contatos/${id}`))?.data?.endereco || {}
+        const end = e.geral?.municipio ? e.geral : e.cobranca || {}
+        enderecos[id] = { cidade: end.municipio || '', uf: end.uf || '' }
+      } catch (e) { if (e instanceof ErroConexao) throw e }
+    }))
+  }
+  for (const p of pedidos) {
+    const e = !p.cidade && enderecos[String(p.contatoId)]
+    if (e?.cidade) { p.cidade = e.cidade; p.uf = e.uf; p.cidadeDoCadastro = true }
+  }
 }
 
 // Obs. do cliente no picking = a nota que o cliente deixou no pedido da Shopify (o Bling não traz).
