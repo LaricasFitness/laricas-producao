@@ -400,6 +400,29 @@ async function liquidoPagarme(de, ate) {
   return { de, ate, recebiveis: n, liquido: Math.round(liquido) / 100, recebedores: [...recebedores] }
 }
 
+// Extrato do saldo do Pagar.me (balance/operations) num período: total por tipo de movimento. "transfer" = TED
+// automática de segunda para o banco; "external_settlement" = crédito que não vem das nossas cobranças (o clube,
+// cobrado pela Rits, que usa o Pagar.me); "payable" = recebível nosso que ficou disponível.
+async function extratoPagarme(de, ate, recebedor) {
+  const porTipo = {}, transferencias = []
+  for (let pagina = 1; pagina <= 60; pagina++) {
+    const q = new URLSearchParams({ page: String(pagina), size: '100' })
+    if (recebedor) q.set('recipient_id', recebedor)
+    const d = (await pagarme(`balance/operations?${q}`)).data || []
+    for (const o of d) {
+      const data = String(o.created_at || '').slice(0, 10)
+      if (data < de || data >= ate) continue
+      const t = o.type || '?', v = (Number(o.amount) || 0) / 100, f = (Number(o.fee) || 0) / 100
+      porTipo[t] = porTipo[t] || { n: 0, valor: 0, taxa: 0 }
+      porTipo[t].n++; porTipo[t].valor += v; porTipo[t].taxa += f
+      if (t === 'transfer') transferencias.push({ data, valor: v, taxa: f })
+    }
+    if (d.length < 100 || d.every(o => String(o.created_at || '').slice(0, 10) < de)) break
+  }
+  for (const t of Object.values(porTipo)) { t.valor = Math.round(t.valor * 100) / 100; t.taxa = Math.round(t.taxa * 100) / 100 }
+  return { porTipo, transferencias }
+}
+
 // Saques (transferências para o banco) criados num período, de todos os recebedores da conta. É o que sai do
 // saldo do Pagar.me, independente de como a TED foi lançada no Bling.
 async function saquesPagarme(de, ate, recebedores) {
@@ -530,6 +553,7 @@ export default async function handler(req, res) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
       if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel.', semChave: true })
       const liq = await liquidoPagarme(de, ate)
+      if (req.body.extrato) return res.status(200).json({ ...liq, extrato: await extratoPagarme(de, ate, liq.recebedores[0]) })
       if (req.body.diag) {
         // diagnóstico: onde a API guarda as transferências automáticas (só contagem, datas, valores e campos)
         const id = liq.recebedores[0], out = {}
