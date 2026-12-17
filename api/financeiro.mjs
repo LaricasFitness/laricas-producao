@@ -352,22 +352,27 @@ async function diagMercadoPago(de, ate) {
     return { disponivel: b.available_balance, indisponivel: b.unavailable_balance, total: b.total_amount, campos: Object.keys(b) }
   })
   await tenta('pagamentos', async () => {
-    const porGrupo = {}
-    let n = 0
-    for (let off = 0; off < 10000; off += 100) {
-      const q = new URLSearchParams({ range: 'date_created', begin_date: `${de}T00:00:00.000-03:00`, end_date: `${ate}T00:00:00.000-03:00`, sort: 'date_created', criteria: 'asc', limit: '100', offset: String(off) })
+    const porGrupo = {}, vistos = new Set()
+    let n = 0, total = null
+    // a paginação por offset repete itens entre páginas: lê em janelas de 1 dia e descarta ids já vistos
+    const dia = (s, k) => new Date(Date.parse(s + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10)
+    for (let d0 = de; d0 < ate; d0 = dia(d0, 1)) for (let off = 0; off < 2000; off += 50) {
+      const q = new URLSearchParams({ range: 'date_created', begin_date: `${d0}T00:00:00.000-03:00`, end_date: `${dia(d0, 1)}T00:00:00.000-03:00`, sort: 'id', criteria: 'asc', limit: '50', offset: String(off) })
       const j = await mercadopago(`v1/payments/search?${q}`), r = j.results || []
+      total = (total || 0) + (off === 0 ? (j.paging?.total || 0) : 0)
       for (const p of r) {
+        if (vistos.has(p.id)) continue
+        vistos.add(p.id)
         const k = `${p.status}|${p.payment_type_id}|${p.operation_type}`
         const g = porGrupo[k] = porGrupo[k] || { n: 0, bruto: 0, liquido: 0, liberado: 0 }
         g.n++; g.bruto += +p.transaction_amount || 0; g.liquido += +(p.transaction_details?.net_received_amount) || 0
         if (p.money_release_status === 'released') g.liberado += +(p.transaction_details?.net_received_amount) || 0
       }
-      n += r.length
-      if (r.length < 100) break
+      if (r.length < 50 || off + 50 >= (j.paging?.total || 0)) break
+      
     }
     for (const g of Object.values(porGrupo)) for (const c of ['bruto', 'liquido', 'liberado']) g[c] = Math.round(g[c] * 100) / 100
-    return { n, porGrupo }
+    return { n: vistos.size, total, porGrupo }
   })
   await tenta('relatoriosLiberacao', async () => { const j = await mercadopago('v1/account/release_report/list'); return (Array.isArray(j) ? j : []).slice(0, 5).map(x => ({ arquivo: x.file_name, de: x.begin_date, ate: x.end_date })) })
   return out
