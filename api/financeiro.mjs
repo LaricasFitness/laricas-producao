@@ -407,10 +407,11 @@ async function saquesPagarme(de, ate, recebedores) {
   if (!ids.length) ids = ((await pagarme('recipients?size=100')).data || []).map(r => r.id)
   const lista = []
   for (const id of ids) {
-    // o filtro de data desse endpoint não é confiável: lê as páginas (mais recentes primeiro) e filtra aqui
+    // saques ao banco ficam em /withdrawals (as /transfers são entre recebedores e voltam vazias). O filtro de
+    // data não é confiável: lê as páginas e filtra aqui
     for (let pagina = 1; pagina <= 20; pagina++) {
       const q = new URLSearchParams({ page: String(pagina), size: '100' })
-      const d = (await pagarme(`recipients/${id}/transfers?${q}`)).data || []
+      const d = (await pagarme(`recipients/${id}/withdrawals?${q}`)).data || []
       for (const t of d) {
         const data = String(t.created_at || '').slice(0, 10)
         if (data >= de && data < ate) lista.push({ data, valor: (Number(t.amount) || 0) / 100, taxa: (Number(t.fee) || 0) / 100, status: t.status || null })
