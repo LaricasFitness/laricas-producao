@@ -306,11 +306,14 @@ function ProvaCompetencia({ d, fechado }) {
     } catch (e) { avisos.push(erroMsg(e)) }
     try {
       setOcupado('Recebíveis do Pagar.me…')
-      const [pm, rep] = await Promise.all([chamarFin({ acao: 'pagarmeLiquido', de: d.mes + '-01', ate: mais1(fim) }), repassesPagarme(d.mes)])
-      // saques pela API do Pagar.me (o que de fato saiu do saldo); sem eles, os repasses lançados no caixa do Bling
-      const api = pm.saques?.lista?.length ? pm.saques.saques : null
+      const q = { acao: 'pagarmeLiquido', de: d.mes + '-01', ate: mais1(fim) }
+      const [pm, rep] = await Promise.all([chamarFin({ ...q, extrato: true }).catch(() => chamarFin(q)), repassesPagarme(d.mes)])
+      // o que saiu do saldo: TEDs automáticas de segunda (site e clube juntos) + tarifas cobradas do saldo, pelo
+      // extrato do Pagar.me; sem o extrato, os repasses lançados no caixa do Bling
+      const pt = pm.extrato?.porTipo
+      const api = pt ? -Math.round(((pt.transfer?.valor || 0) + (pt.fee_collection?.valor || 0)) * 100) / 100 : null
       const saiu = api ?? rep
-      linha('receber:pagarme', 0, Math.round((pm.liquido - saiu) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: saiu, fonte: api != null ? 'API' : 'caixa do Bling', caixa: rep, saques: pm.saques?.lista || null, erroSaques: pm.saques?.erro || null })
+      linha('receber:pagarme', 0, Math.round((pm.liquido - saiu) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: saiu, fonte: api != null ? 'API' : 'caixa do Bling', caixa: rep, saques: pm.extrato?.transferencias || null })
     } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
     try {
       // mídia: na DRE pela planilha da agência; no caixa pelas faturas de Tráfego Pago
