@@ -376,8 +376,12 @@ async function liberacoesMP(passo, de, ate, arquivo) {
       if (idx('BALANCE_AMOUNT') >= 0) saldos.push({ data: c[idx('DATE')], saldo: num(c[idx('BALANCE_AMOUNT')]), tipo, desc, valor: num(c[idx('NET_CREDIT_AMOUNT')]) - num(c[idx('NET_DEBIT_AMOUNT')]) })
     }
     for (const g of Object.values(grupos)) { g.credito = Math.round(g.credito * 100) / 100; g.debito = Math.round(g.debito * 100) / 100 }
-    const saques = saldos.filter(s => /payout|withdraw/i.test(s.desc)).map(s => ({ data: s.data, valor: s.valor }))
-    return { cabecalho: cab, linhas: linhas.length - 1, grupos, primeiro: saldos[0] || null, ultimo: saldos[saldos.length - 1] || null, saques }
+    // 1ª linha sem descrição = saldo inicial; linha final sem descrição = total. Saldo final = inicial + movimentos
+    const movs = saldos.filter(s => s.desc && s.desc !== '?')
+    const inicial = saldos[0] && (!saldos[0].desc || saldos[0].desc === '?') ? saldos[0].valor : 0
+    const final = Math.round((inicial + movs.reduce((t, s) => t + s.valor, 0)) * 100) / 100
+    const saques = movs.filter(s => /^(payout|withdraw)/i.test(s.desc)).map(s => ({ data: s.data, valor: s.valor }))
+    return { cabecalho: cab, linhas: linhas.length - 1, grupos, inicial, final, saques }
   }
   throw new Error('Passo inválido')
 }

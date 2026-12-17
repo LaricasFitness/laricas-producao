@@ -330,13 +330,7 @@ function ProvaCompetencia({ d, fechado }) {
       if (!rel) throw new Error('o relatório de liberações ainda não ficou pronto; tente "Recalcular" em alguns minutos')
       const x = await chamarFin({ ...base, passo: 'ler', arquivo: rel.arquivo })
       const r2 = v => Math.round(v * 100) / 100
-      let ini, fimS
-      if (x.primeiro && x.ultimo) { ini = r2(x.primeiro.saldo - x.primeiro.valor); fimS = r2(x.ultimo.saldo) }
-      else {
-        const g = Object.entries(x.grupos || {})
-        ini = r2(g.filter(([k]) => /^initial/i.test(k)).reduce((t, [, v]) => t + v.credito - v.debito, 0))
-        fimS = r2(ini + g.filter(([k]) => !/^initial/i.test(k)).reduce((t, [, v]) => t + v.credito - v.debito, 0))
-      }
+      const ini = r2(x.inicial || 0), fimS = r2(x.final || 0)
       const saques = r2((x.saques || []).reduce((t, s) => t - s.valor, 0))
       linha('receber:mercadopago', ini, fimS, { arquivo: rel.arquivo, linhas: x.linhas, saques, grupos: x.grupos })
     } catch (e) { avisos.push(`Mercado Pago: ${erroMsg(e)}`) }
