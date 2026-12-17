@@ -26,7 +26,8 @@
 // POST {acao:'pagas', tipo:'pagar'|'receber', de, ate}  contas pagas no período (prova da competência).
 // POST {acao:'melhorenvio', mes}  etiquetas do mês no Melhor Envio (API, MELHORENVIO_TOKEN).
 // POST {acao:'pagarme', mes}  taxas reais do mês no Pagar.me (recebíveis) e cobranças pagas (API, PAGARME_SECRET_KEY).
-// POST {acao:'pagarmeLiquido', de, ate}  líquido (valor − taxas) dos recebíveis criados de `de` até antes de `ate`.
+// POST {acao:'pagarmeLiquido', de, ate}  líquido (valor − taxas) dos recebíveis criados de `de` até antes de `ate`,
+//   e os saques (transferências ao banco) do período.
 // POST {acao:'lalamove', mes}  corridas da Lalamove chamadas pelo sistema no mês (lalamove_corridas).
 //
 // Escopos do app do Bling: Caixas e Bancos, Contas a Pagar, Contas a Receber,
@@ -380,7 +381,7 @@ async function taxasPagarme(mes) {
 // competência: variação do a receber no Pagar.me = líquido criado no mês − o que caiu no banco no mês.
 async function liquidoPagarme(de, ate) {
   let cursor = '', pagina = 1, paginas = 0, liquido = 0, n = 0
-  const vistos = new Set()
+  const vistos = new Set(), recebedores = new Set()
   do {
     const q = new URLSearchParams({ created_since: de, created_until: ate, size: '1000' })
     if (cursor) q.set('forward_cursor', cursor); else if (pagina > 1) q.set('page', String(pagina))
@@ -388,6 +389,7 @@ async function liquidoPagarme(de, ate) {
     const novos = (j.data || []).filter(p => !vistos.has(String(p.id)))
     for (const p of novos) {
       vistos.add(String(p.id)); n++
+      if (p.recipient_id) recebedores.add(String(p.recipient_id))
       liquido += (Number(p.amount) || 0) - (Number(p.fee) || 0) - (Number(p.anticipation_fee) || 0) - (Number(p.fraud_coverage_fee) || 0)
     }
     const prox = j.paging?.forward_cursor || ''
@@ -395,7 +397,25 @@ async function liquidoPagarme(de, ate) {
     if (prox) cursor = prox; else pagina++
     if (!temMais) break
   } while (++paginas < 50)
-  return { de, ate, recebiveis: n, liquido: Math.round(liquido) / 100 }
+  return { de, ate, recebiveis: n, liquido: Math.round(liquido) / 100, recebedores: [...recebedores] }
+}
+
+// Saques (transferências para o banco) criados num período, de todos os recebedores da conta. É o que sai do
+// saldo do Pagar.me, independente de como a TED foi lançada no Bling.
+async function saquesPagarme(de, ate, recebedores) {
+  let ids = recebedores || []
+  if (!ids.length) ids = ((await pagarme('recipients?size=100')).data || []).map(r => r.id)
+  const lista = []
+  for (const id of ids) {
+    for (let pagina = 1; pagina <= 20; pagina++) {
+      const q = new URLSearchParams({ created_since: de, created_until: ate, page: String(pagina), size: '100' })
+      const d = (await pagarme(`recipients/${id}/transfers?${q}`)).data || []
+      for (const t of d) lista.push({ data: String(t.created_at || '').slice(0, 10), valor: (Number(t.amount) || 0) / 100, taxa: (Number(t.fee) || 0) / 100, status: t.status || null })
+      if (d.length < 100) break
+    }
+  }
+  const validos = lista.filter(t => !/fail|cancel/i.test(t.status || ''))
+  return { saques: Math.round(validos.reduce((s, t) => s + t.valor, 0) * 100) / 100, lista }
 }
 
 // Lojas do Bling cujos pedidos são produto para marketing (o nome da loja decide)
@@ -504,7 +524,11 @@ export default async function handler(req, res) {
       const de = String(req.body.de || ''), ate = String(req.body.ate || '')
       if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return res.status(400).json({ erro: 'Datas inválidas' })
       if (!process.env.PAGARME_SECRET_KEY) return res.status(400).json({ erro: 'Falta configurar PAGARME_SECRET_KEY na Vercel.', semChave: true })
-      return res.status(200).json(await liquidoPagarme(de, ate))
+      const liq = await liquidoPagarme(de, ate)
+      // saques pela API; se a API não deixar ler, a tela usa os repasses do caixa do Bling
+      let saques = null
+      try { saques = await saquesPagarme(de, ate, liq.recebedores) } catch (e) { saques = { erro: e.message } }
+      return res.status(200).json({ ...liq, saques })
     }
     if (acao === 'pagas') {
       // contas a pagar (ou a receber) PAGAS entre duas datas: as que estavam em aberto no fim de um mês e foram

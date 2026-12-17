@@ -307,7 +307,10 @@ function ProvaCompetencia({ d, fechado }) {
     try {
       setOcupado('Recebíveis do Pagar.me…')
       const [pm, rep] = await Promise.all([chamarFin({ acao: 'pagarmeLiquido', de: d.mes + '-01', ate: mais1(fim) }), repassesPagarme(d.mes)])
-      linha('receber:pagarme', 0, Math.round((pm.liquido - rep) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: rep })
+      // saques pela API do Pagar.me (o que de fato saiu do saldo); sem eles, os repasses lançados no caixa do Bling
+      const api = pm.saques && pm.saques.saques != null ? pm.saques.saques : null
+      const saiu = api ?? rep
+      linha('receber:pagarme', 0, Math.round((pm.liquido - saiu) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: saiu, fonte: api != null ? 'API' : 'caixa do Bling', caixa: rep, saques: pm.saques?.lista || null, erroSaques: pm.saques?.erro || null })
     } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
     try {
       // mídia: na DRE pela planilha da agência; no caixa pelas faturas de Tráfego Pago
@@ -362,7 +365,7 @@ function ProvaCompetencia({ d, fechado }) {
               {it.detalhe?.provisorio && <span className="pill warning" style={{ marginLeft: 4 }}>provisório</span>}
               {it.calc && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}><br />{it.calc}</span>}
               {it.detalhe?.contas_fim != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · {it.detalhe.contas_ini} → {it.detalhe.contas_fim} contas{it.detalhe.parciais ? ` (${it.detalhe.parciais} com pagamento parcial: valor cheio)` : ''}</span>}
-              {it.detalhe?.liquido != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · líquido {brl(it.detalhe.liquido)} ({it.detalhe.recebiveis} recebíveis) − repasses {brl(it.detalhe.repasses)}</span>}
+              {it.detalhe?.liquido != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · líquido {brl(it.detalhe.liquido)} ({it.detalhe.recebiveis} recebíveis) − saques {brl(it.detalhe.repasses)}{it.detalhe.fonte ? ` (${it.detalhe.fonte}${it.detalhe.fonte === 'API' && Math.abs(it.detalhe.caixa - it.detalhe.repasses) >= 0.01 ? `; no caixa do Bling ${brl(it.detalhe.caixa)}` : ''})` : ''}</span>}
               {it.detalhe?.recargas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · recargas {brl(it.detalhe.recargas)} − consumo {brl(it.detalhe.consumo)}</span>}
               {it.detalhe?.paga != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · na DRE {brl(it.detalhe.dre)} − paga {brl(it.detalhe.paga)}</span>}
               {it.detalhe?.entradas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · entradas {brl(it.detalhe.entradas)} − contas {brl(it.detalhe.contas)}</span>}</td>
