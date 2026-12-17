@@ -131,9 +131,9 @@ function gerarPDFConferencia(routes, dateStr, csvRaw, datasAtivas, obsStops = {}
   const totalPedidos = stopsLalam.length + Object.values(outrasTransp).flat().length
 
   // Header
-  doc.setFillColor(58, 21, 50)
+  doc.setFillColor(46, 24, 60)
   doc.rect(0, 0, 210, 36, 'F')
-  doc.setTextColor(233, 189, 147)
+  doc.setTextColor(214, 163, 59)
   doc.setFontSize(16); doc.setFont(undefined, 'bold')
   doc.text('LARC — Conferência de Expedição', 14, 14)
   doc.setFontSize(9); doc.setFont(undefined, 'normal')
@@ -269,8 +269,8 @@ async function downloadAllCSVs(routes, dateStr) {
 function gerarPDFRoteiro(routes, dateStr) {
   const doc = new jsPDF()
   const total = routes.reduce((s,r)=>s+r.stops.length,0)
-  doc.setFillColor(58,21,50); doc.rect(0,0,210,32,'F')
-  doc.setTextColor(233,189,147); doc.setFontSize(16); doc.setFont(undefined,'bold')
+  doc.setFillColor(46,24,60); doc.rect(0,0,210,32,'F')
+  doc.setTextColor(214, 163, 59); doc.setFontSize(16); doc.setFont(undefined,'bold')
   doc.text('LARC — Roteiro LALAMOVE', 14, 14)
   doc.setFontSize(9); doc.setFont(undefined,'normal'); doc.setTextColor(255,255,255)
   doc.text(`Data: ${dateStr} · ${routes.length} rotas · ${total} paradas`, 14, 22)

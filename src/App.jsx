@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { LogOut, ChevronDown, Menu } from 'lucide-react'
+import { LogoLarc } from './lib/marca'
 import './App.css'
 import { fecharMesesPendentes } from './lib/cmv'
 import { MENU, subPadrao, rotuloSub } from './lib/menu'
@@ -109,7 +110,7 @@ export default function App() {
       <div className="menu-fundo" onClick={() => setMenuAberto(false)} />
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <div className="brand-mark">LARC</div>
+          <div className="brand-mark"><LogoLarc altura={30} /></div>
           <div className="brand-sub">Produção</div>
         </div>
         <nav className="sidebar-nav">
@@ -151,7 +152,7 @@ export default function App() {
           <button className="menu-toggle" onClick={() => { setAberto(null); setMenuAberto(true) }} title="Menu" aria-label="Abrir menu">
             <Menu size={22} />
           </button>
-          <div className="topbar-brand">LARC</div>
+          <div className="topbar-brand"><LogoLarc altura={18} /></div>
           <div className="topbar-text">
             <div className="topbar-title">{title}</div>
             <div className="topbar-sub">{sub}</div>

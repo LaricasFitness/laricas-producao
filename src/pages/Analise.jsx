@@ -110,7 +110,7 @@ function LineChart({ dados, height = 180 }) {
         {/* Area fill */}
         <polygon
           points={`20,${h - 10} ${polyline} ${w - 20},${h - 10}`}
-          fill="rgba(90,36,80,0.08)"
+          fill="rgba(141,48,80,0.08)"
         />
         {/* Line */}
         <polyline points={polyline} fill="none" stroke="var(--purple)" strokeWidth={2} strokeLinejoin="round" />
@@ -206,7 +206,7 @@ function Heatmap({ dados }) {
         const alpha = Math.max(0.07, pct)
         return (
           <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: '100%', height: 48, borderRadius: 6, background: `rgba(90,36,80,${alpha})`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '100%', height: 48, borderRadius: 6, background: `rgba(141,48,80,${alpha})`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: pct > 0.5 ? '#fff' : 'var(--purple)' }}>{fmt(d.total)}</span>
             </div>
             <span style={{ fontSize: 11, color: 'var(--gray-500)', fontWeight: 600 }}>{dia}</span>
@@ -535,8 +535,8 @@ export default function Analise() {
   function exportarPDF() {
     const doc = new jsPDF()
     const hoje2 = new Date()
-    doc.setFillColor(58, 21, 50); doc.rect(0, 0, 210, 36, 'F')
-    doc.setTextColor(233, 189, 147); doc.setFontSize(14); doc.setFont(undefined, 'bold')
+    doc.setFillColor(46, 24, 60); doc.rect(0, 0, 210, 36, 'F')
+    doc.setTextColor(214, 163, 59); doc.setFontSize(14); doc.setFont(undefined, 'bold')
     doc.text('LARC — Relatório de Produção', 14, 16)
     doc.setFontSize(9); doc.setFont(undefined, 'normal'); doc.setTextColor(255,255,255)
     doc.text(`Período: ${new Date(ini+'T12:00:00').toLocaleDateString('pt-BR')} a ${new Date(fim+'T12:00:00').toLocaleDateString('pt-BR')} | Cat: ${catFiltro} | Resp: ${respFiltro}`, 14, 24)
@@ -551,7 +551,7 @@ export default function Analise() {
         head: [['Produto', 'SKU', 'Qtd produzida', '% do total']],
         body: ranking.map(r => [r.nome, r.codigo, fmt(r.total) + ' un', r.pct.toFixed(1) + '%']),
         styles: { fontSize: 9, cellPadding: 3 },
-        headStyles: { fillColor: [90, 36, 80], textColor: 255 },
+        headStyles: { fillColor: [141, 48, 80], textColor: 255 },
         alternateRowStyles: { fillColor: [245, 240, 248] },
         columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' } },
       })
@@ -563,7 +563,7 @@ export default function Analise() {
         head: [['Produto', 'Período atual', 'Período anterior', 'Variação']],
         body: tendencia.map(t => [t.nome, fmt(t.atual)+' un', fmt(t.anterior)+' un', t.delta !== null ? (t.delta>=0?'+':'')+t.delta.toFixed(1)+'%' : '—']),
         styles: { fontSize: 8, cellPadding: 3 },
-        headStyles: { fillColor: [58, 21, 50], textColor: 255 },
+        headStyles: { fillColor: [46, 24, 60], textColor: 255 },
       })
     }
     doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(150,150,150)

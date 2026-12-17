@@ -9,11 +9,11 @@ import { supabase } from '../supabase'
 
 export const MULTIPLOS = [0.5, 1, 1.5, 2, 3, 4, 5, 6]
 
-const ESCURO = [58, 21, 50]
-const MEDIO = [90, 36, 80]
-const DOURADO = [233, 189, 147]
-const CLARO = [249, 245, 242]
-const DESTAQUE = [243, 232, 240]
+const ESCURO = [46, 24, 60]      // Ameixa #2e183c
+const MEDIO = [141, 48, 80]      // Framboesa #8d3050
+const DOURADO = [214, 163, 59]   // Mel dourado #d6a33b
+const CLARO = [255, 241, 230]    // Baunilha #fff1e6
+const DESTAQUE = [247, 232, 237]
 const L = 12, W = 210 - 2 * L
 
 const n = v => parseFloat(v) || 0

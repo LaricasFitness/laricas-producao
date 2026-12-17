@@ -310,14 +310,14 @@ function gerarPDFSituacao(lista, filtrada, totalValor) {
   const agora = new Date().toLocaleString('pt-BR', { timeZone:'America/Sao_Paulo' })
 
   // Header
-  doc.setFillColor(58,21,50)
+  doc.setFillColor(46,24,60)
   doc.rect(0,0,210,18,'F')
-  doc.setTextColor(233,189,147); doc.setFontSize(13); doc.setFont(undefined,'bold')
+  doc.setTextColor(214, 163, 59); doc.setFontSize(13); doc.setFont(undefined,'bold')
   doc.text('LARC — Situação de Insumos / Matérias-Primas', 14, 11)
   doc.setFontSize(8); doc.setFont(undefined,'normal'); doc.setTextColor(255,255,255)
   doc.text(`Gerado: ${agora}`, 130, 16)
 
-  doc.setTextColor(58,21,50); doc.setFontSize(10); doc.setFont(undefined,'bold')
+  doc.setTextColor(46,24,60); doc.setFontSize(10); doc.setFont(undefined,'bold')
   doc.text(`Total em estoque: ${fmtR(totalValor)} · ${filtrada.length} insumos`, 14, 26)
 
   const body = filtrada.map(m => {
@@ -341,7 +341,7 @@ function gerarPDFSituacao(lista, filtrada, totalValor) {
     head: [['Insumo','Categoria','Estoque atual','Preço médio','Valor em estoque','Status']],
     body,
     styles: { fontSize:8, cellPadding:3 },
-    headStyles: { fillColor:[90,36,80], textColor:255, fontStyle:'bold' },
+    headStyles: { fillColor:[141, 48, 80], textColor:255, fontStyle:'bold' },
     alternateRowStyles: { fillColor:[249,245,242] },
     columnStyles: {
       0: { cellWidth:'auto' },

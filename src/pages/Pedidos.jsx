@@ -14,9 +14,9 @@ function gerarPDF(numero, itens, obs) {
   const hoje = new Date()
   const prev = new Date(); prev.setDate(hoje.getDate() + 10)
 
-  doc.setFillColor(58, 21, 50)
+  doc.setFillColor(46, 24, 60)
   doc.rect(0, 0, 210, 40, 'F')
-  doc.setTextColor(233, 189, 147)
+  doc.setTextColor(214, 163, 59)
   doc.setFontSize(20); doc.setFont(undefined, 'bold')
   doc.text('LARC', 14, 17)
   doc.setFontSize(10); doc.setFont(undefined, 'normal')
@@ -43,7 +43,7 @@ function gerarPDF(numero, itens, obs) {
     body.push([{
       content: cat,
       colSpan: 3,
-      styles: { fillColor: [90,36,80], textColor: 255, fontStyle: 'bold', fontSize: 9, cellPadding: 3 }
+      styles: { fillColor: [141, 48, 80], textColor: 255, fontStyle: 'bold', fontSize: 9, cellPadding: 3 }
     }])
     for (const i of citens) {
       body.push([
@@ -59,7 +59,7 @@ function gerarPDF(numero, itens, obs) {
     head: [['Código', 'Embalagem', 'Qtd solicitada']],
     body,
     styles: { fontSize: 10, cellPadding: 4 },
-    headStyles: { fillColor: [58, 21, 50], textColor: 255, fontStyle: 'bold' },
+    headStyles: { fillColor: [46, 24, 60], textColor: 255, fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [245, 240, 248] },
     columnStyles: {
       0: { cellWidth: 36 },
@@ -69,7 +69,7 @@ function gerarPDF(numero, itens, obs) {
 
   const fy = doc.lastAutoTable.finalY + 12
   const total = itens.reduce((s, i) => s + i.qtd, 0)
-  doc.setFont(undefined, 'bold'); doc.setFontSize(11); doc.setTextColor(58, 21, 50)
+  doc.setFont(undefined, 'bold'); doc.setFontSize(11); doc.setTextColor(46, 24, 60)
   doc.text(`Total geral: ${total.toLocaleString('pt-BR')} unidades`, 14, fy)
   doc.setFont(undefined, 'normal'); doc.setFontSize(8); doc.setTextColor(150, 150, 150)
   doc.text('LARC — Sistema de Controle de Embalagens', 14, 285)

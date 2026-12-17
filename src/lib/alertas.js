@@ -7,10 +7,10 @@ function templateBase(titulo, subtitulo, conteudo) {
 <html>
 <head><meta charset="UTF-8">
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f0f8; margin: 0; padding: 20px; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff1e6; margin: 0; padding: 20px; }
   .container { max-width: 600px; margin: 0 auto; }
-  .header { background: linear-gradient(135deg, #4a2d5e 0%, #673f7c 100%); border-radius: 12px 12px 0 0; padding: 28px 32px; }
-  .header h1 { color: #eab782; margin: 0; font-size: 20px; font-weight: 900; }
+  .header { background: linear-gradient(135deg, #2e183c 0%, #8d3050 100%); border-radius: 12px 12px 0 0; padding: 28px 32px; }
+  .header h1 { color: #d6a33b; margin: 0; font-size: 20px; font-weight: 900; }
   .header p { color: rgba(255,255,255,.7); margin: 4px 0 0; font-size: 13px; }
   .body { background: #fff; padding: 28px 32px; border-radius: 0 0 12px 12px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
   .kpi-row { display: flex; gap: 12px; margin: 16px 0; }
@@ -45,7 +45,7 @@ function templateBase(titulo, subtitulo, conteudo) {
   <div class="body">
     ${conteudo}
   </div>
-  <div class="footer">Laricas Fitness · Sistema de Gestão · <a href="https://laricas-producao.vercel.app" style="color:#673f7c">Abrir sistema</a></div>
+  <div class="footer">LARC · Sistema de Gestão · <a href="https://laricas-producao.vercel.app" style="color:#8d3050">Abrir sistema</a></div>
 </div>
 </body>
 </html>`

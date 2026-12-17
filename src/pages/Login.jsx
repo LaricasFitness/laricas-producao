@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { entrar as entrarNoServidor } from '../lib/sessao'
 import { RefreshCw, Eye, EyeOff } from 'lucide-react'
+import { LogoLarc } from '../lib/marca'
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState('')
@@ -36,12 +37,11 @@ export default function Login({ onLogin }) {
       }}>
         {/* Marca */}
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{ fontFamily: 'var(--font-brand)', fontSize: 40, fontWeight: 600, letterSpacing: '.04em',
-            color: 'var(--purple-dark)', lineHeight: 1 }}>
-            LARC
+          <div style={{ color: 'var(--purple-dark)', display: 'flex', justifyContent: 'center' }}>
+            <LogoLarc altura={44} />
           </div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.14em', textTransform: 'uppercase',
-            color: 'var(--gray-500)', marginTop: 10 }}>
+          <div style={{ fontFamily: 'var(--font-brand)', fontSize: 11, fontWeight: 600, letterSpacing: '.16em', textTransform: 'uppercase',
+            color: 'var(--purple)', marginTop: 14 }}>
             Sistema de Produção
           </div>
         </div>

@@ -157,14 +157,14 @@ function gerarPDFProducao(dataProducao, itensDia, totalGeral, observacao='') {
   const MARGIN = 14
 
   // Header compacto
-  doc.setFillColor(58, 21, 50); doc.rect(0, 0, 210, 14, 'F')
-  doc.setTextColor(233, 189, 147); doc.setFontSize(9); doc.setFont(undefined, 'bold')
+  doc.setFillColor(46, 24, 60); doc.rect(0, 0, 210, 14, 'F')
+  doc.setTextColor(214, 163, 59); doc.setFontSize(9); doc.setFont(undefined, 'bold')
   doc.text('LARC', MARGIN, 9)
   doc.setFontSize(7); doc.setFont(undefined, 'normal'); doc.setTextColor(255,255,255)
   doc.text(`Gerado: ${agora}`, 130, 9)
 
   // Título "Produção do dia — Data"
-  doc.setTextColor(58, 21, 50); doc.setFontSize(16); doc.setFont(undefined, 'bold')
+  doc.setTextColor(46, 24, 60); doc.setFontSize(16); doc.setFont(undefined, 'bold')
   doc.text(`Produção do dia — ${headerDia(dataProducao)}`, MARGIN, 26)
 
   // Observação
@@ -182,7 +182,7 @@ function gerarPDFProducao(dataProducao, itensDia, totalGeral, observacao='') {
     if (!itens.length) continue
     const totalCat = itens.reduce((s, i) => s + i.total, 0)
     body.push([{ content: `${cat}  —  ${totalCat.toLocaleString('pt-BR')} un`, colSpan: 2,
-      styles: { fillColor: [90,36,80], textColor: [255,255,255], fontStyle: 'bold', cellPadding: 2.5 } }])
+      styles: { fillColor: [141, 48, 80], textColor: [255,255,255], fontStyle: 'bold', cellPadding: 2.5 } }])
     for (const i of itens) {
       body.push([i.nome, { content: i.total.toLocaleString('pt-BR'), styles: { halign: 'center', fontStyle: 'bold' } }])
     }
@@ -216,7 +216,7 @@ function gerarPDFProducao(dataProducao, itensDia, totalGeral, observacao='') {
 
   const finalY = doc.lastAutoTable.finalY + 4
   // Total geral
-  doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.setTextColor(58,21,50)
+  doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.setTextColor(46,24,60)
   doc.text(`Total geral: ${totalGeral.toLocaleString('pt-BR')} unidades`, MARGIN, Math.min(finalY, PAGE_H - 10))
 
   // Rodapé
@@ -246,8 +246,8 @@ function proximosDiasUteis(dataBase, n = 3) {
 function gerarPDFCompleto(diasVisiveis, diasBling, diasDelivery, embalagens, diaAtual, itensExtras=[], previsaoDelivery={}) {
   const doc = new jsPDF('l', 'mm', 'a4')
   const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-  doc.setFillColor(58, 21, 50); doc.rect(0, 0, 297, 38, 'F')
-  doc.setTextColor(233, 189, 147); doc.setFontSize(18); doc.setFont(undefined, 'bold')
+  doc.setFillColor(46, 24, 60); doc.rect(0, 0, 297, 38, 'F')
+  doc.setTextColor(214, 163, 59); doc.setFontSize(18); doc.setFont(undefined, 'bold')
   doc.text('LARC', 14, 15)
   doc.setFontSize(10); doc.setFont(undefined, 'normal'); doc.setTextColor(255,255,255)
   doc.text('Produção Completa — Previsão Semanal', 14, 23)
@@ -311,7 +311,7 @@ function gerarPDFCompleto(diasVisiveis, diasBling, diasDelivery, embalagens, dia
       startY,
       head: [[{ content: cat, colSpan: colHead.length }]],
       body: [],
-      headStyles: { fillColor: [90,36,80], textColor: 255, fontStyle: 'bold', fontSize: 9 },
+      headStyles: { fillColor: [141, 48, 80], textColor: 255, fontStyle: 'bold', fontSize: 9 },
       margin: { left: 14, right: 14 },
     })
 
@@ -344,7 +344,7 @@ function gerarPDFCompleto(diasVisiveis, diasBling, diasDelivery, embalagens, dia
       startY: doc.lastAutoTable.finalY,
       head: [colHead], body,
       styles: { fontSize: 8, cellPadding: 3 },
-      headStyles: { fillColor: [230,225,235], textColor: [58,21,50], fontStyle: 'bold', fontSize: 8 },
+      headStyles: { fillColor: [230,225,235], textColor: [46,24,60], fontStyle: 'bold', fontSize: 8 },
       alternateRowStyles: { fillColor: [250,248,252] },
       columnStyles: {
         1: { halign: 'center', cellWidth: 18 },
@@ -383,7 +383,7 @@ function gerarPDFCompleto(diasVisiveis, diasBling, diasDelivery, embalagens, dia
       content: v,
       styles: {
         fontStyle: 'bold',
-        fillColor: [58, 21, 50],
+        fillColor: [46, 24, 60],
         textColor: [255, 255, 255],
         fontSize: i === 0 ? 10 : 11,
         halign: i >= 3 ? 'center' : i === 0 ? 'left' : 'center',
@@ -530,8 +530,8 @@ function gerarPDFCorreio(datasAtivas, diasCorreio, embalagens) {
 
   if (!diasComCorreio.length) {
     // PDF vazio com aviso
-    doc.setFillColor(58, 21, 50); doc.rect(0, 0, 210, 14, 'F')
-    doc.setTextColor(233, 189, 147); doc.setFontSize(9); doc.setFont(undefined, 'bold')
+    doc.setFillColor(46, 24, 60); doc.rect(0, 0, 210, 14, 'F')
+    doc.setTextColor(214, 163, 59); doc.setFontSize(9); doc.setFont(undefined, 'bold')
     doc.text('LARC — Produção para ENVIO', MARGIN, 9)
     doc.setTextColor(150,150,150); doc.setFontSize(11); doc.setFont(undefined,'italic')
     doc.text('Nenhum pedido de envio (Correios, JeT ou Latam) nos dias selecionados.', MARGIN, 40)
@@ -547,14 +547,14 @@ function gerarPDFCorreio(datasAtivas, diasCorreio, embalagens) {
     if (pageIdx > 0) doc.addPage()
 
     // Header
-    doc.setFillColor(58, 21, 50); doc.rect(0, 0, 210, 14, 'F')
-    doc.setTextColor(233, 189, 147); doc.setFontSize(9); doc.setFont(undefined, 'bold')
+    doc.setFillColor(46, 24, 60); doc.rect(0, 0, 210, 14, 'F')
+    doc.setTextColor(214, 163, 59); doc.setFontSize(9); doc.setFont(undefined, 'bold')
     doc.text('LARC', MARGIN, 9)
     doc.setFontSize(7); doc.setFont(undefined, 'normal'); doc.setTextColor(255,255,255)
     doc.text(`Gerado: ${agora}`, 130, 9)
 
     // Título
-    doc.setTextColor(58, 21, 50); doc.setFontSize(16); doc.setFont(undefined, 'bold')
+    doc.setTextColor(46, 24, 60); doc.setFontSize(16); doc.setFont(undefined, 'bold')
     doc.text(`Produção para Envio — ${headerDia(data)}`, MARGIN, 26)
 
     // Monta body por categoria (mesmo padrão do PDF Produção)
@@ -575,7 +575,7 @@ function gerarPDFCorreio(datasAtivas, diasCorreio, embalagens) {
       body.push([{
         content: `${cat}  —  ${totalCat.toLocaleString('pt-BR')} un`,
         colSpan: 2,
-        styles: { fillColor:[90,36,80], textColor:[255,255,255], fontStyle:'bold', cellPadding:2.5 }
+        styles: { fillColor:[141, 48, 80], textColor:[255,255,255], fontStyle:'bold', cellPadding:2.5 }
       }])
       for (const i of itensCat) {
         body.push([i.nome, { content: i.qtd.toLocaleString('pt-BR'), styles:{ halign:'center', fontStyle:'bold' } }])
@@ -603,7 +603,7 @@ function gerarPDFCorreio(datasAtivas, diasCorreio, embalagens) {
     })
 
     const finalY = doc.lastAutoTable.finalY + 4
-    doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.setTextColor(58,21,50)
+    doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.setTextColor(46,24,60)
     doc.text(`Total envio: ${totalDia.toLocaleString('pt-BR')} unidades`, MARGIN, Math.min(finalY, PAGE_H - 10))
 
     doc.setFont(undefined,'normal'); doc.setFontSize(7); doc.setTextColor(180,180,180)
@@ -622,13 +622,13 @@ function gerarPDFPreparacoesDia(dia, linhas, observacao) {
   const TIPO_ICON = { massa:'[Massa]', recheio:'[Recheio]', creme:'[Creme]', cobertura:'[Cobertura]', cha:'[Chá]', outro:'[Outro]' }
 
   // Header
-  doc.setFillColor(58, 21, 50); doc.rect(0, 0, 210, 14, 'F')
-  doc.setTextColor(233, 189, 147); doc.setFontSize(9); doc.setFont(undefined, 'bold')
+  doc.setFillColor(46, 24, 60); doc.rect(0, 0, 210, 14, 'F')
+  doc.setTextColor(214, 163, 59); doc.setFontSize(9); doc.setFont(undefined, 'bold')
   doc.text('LARC', MARGIN, 9)
   doc.setFontSize(7); doc.setFont(undefined, 'normal'); doc.setTextColor(255,255,255)
   doc.text(`Gerado: ${agora}`, 130, 9)
 
-  doc.setTextColor(58, 21, 50); doc.setFontSize(16); doc.setFont(undefined, 'bold')
+  doc.setTextColor(46, 24, 60); doc.setFontSize(16); doc.setFont(undefined, 'bold')
   doc.text(`Preparações — ${labelDia.charAt(0).toUpperCase() + labelDia.slice(1)}`, MARGIN, 26)
 
   let startY = 33
@@ -654,7 +654,7 @@ function gerarPDFPreparacoesDia(dia, linhas, observacao) {
     head: [['Preparação', 'Necessidade', 'Líquida', 'Qtd', 'Unidade']],
     body,
     styles: { fontSize: 9, cellPadding: 4 },
-    headStyles: { fillColor: [90,36,80], textColor: 255, fontStyle: 'bold' },
+    headStyles: { fillColor: [141, 48, 80], textColor: 255, fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [249,245,242] },
     columnStyles: {
       0: { cellWidth: 'auto' },
@@ -680,13 +680,13 @@ function gerarPDFPreparacoesCompleto(diasVisiveis, calcLinhasFn, observacao) {
   const TIPO_ICON = { massa:'[Massa]', recheio:'[Recheio]', creme:'[Creme]', cobertura:'[Cobertura]', cha:'[Chá]', outro:'[Outro]' }
 
   // Header
-  doc.setFillColor(58, 21, 50); doc.rect(0, 0, 210, 14, 'F')
-  doc.setTextColor(233, 189, 147); doc.setFontSize(9); doc.setFont(undefined, 'bold')
+  doc.setFillColor(46, 24, 60); doc.rect(0, 0, 210, 14, 'F')
+  doc.setTextColor(214, 163, 59); doc.setFontSize(9); doc.setFont(undefined, 'bold')
   doc.text('LARC', MARGIN, 9)
   doc.setFontSize(7); doc.setFont(undefined, 'normal'); doc.setTextColor(255,255,255)
   doc.text(`Gerado: ${agora}`, 130, 9)
 
-  doc.setTextColor(58, 21, 50); doc.setFontSize(16); doc.setFont(undefined, 'bold')
+  doc.setTextColor(46, 24, 60); doc.setFontSize(16); doc.setFont(undefined, 'bold')
   doc.text('Preparações Completas — Previsão Semanal', MARGIN, 26)
 
   let startY = 33
@@ -698,7 +698,7 @@ function gerarPDFPreparacoesCompleto(diasVisiveis, calcLinhasFn, observacao) {
     const labelDia = new Date(dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
     // Banner do dia
-    doc.setFillColor(90, 36, 80)
+    doc.setFillColor(141, 48, 80)
     doc.rect(MARGIN, startY, 182, 8, 'F')
     doc.setTextColor(255,255,255); doc.setFontSize(9); doc.setFont(undefined,'bold')
     doc.text(labelDia.charAt(0).toUpperCase() + labelDia.slice(1), MARGIN + 3, startY + 5.5)
