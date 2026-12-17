@@ -316,6 +316,31 @@ function ProvaCompetencia({ d, fechado }) {
       linha('receber:pagarme', 0, Math.round((pm.liquido - saiu) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: saiu, fonte: api != null ? 'API' : 'caixa do Bling', caixa: rep, saques: pm.extrato?.transferencias || null })
     } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
     try {
+      // Mercado Pago: saldo no começo e no fim do mês pelo relatório de liberações (extrato do saldo) da API
+      setOcupado('Extrato do Mercado Pago…')
+      const base = { acao: 'mercadopago', de: d.mes + '-01', ate: mais1(fim) }
+      const cfg = await chamarFin({ ...base, passo: 'config' })
+      if (cfg.erroConfig) await chamarFin({ ...base, passo: 'configurar' })
+      const acha = l => (l || []).find(x => String(x.de || '').slice(0, 10) === base.de && String(x.ate || '').slice(0, 10) === base.ate && x.arquivo)
+      let rel = acha((await chamarFin({ ...base, passo: 'listar' })).lista)
+      if (!rel) {
+        await chamarFin({ ...base, passo: 'criar' })
+        for (let i = 0; i < 24 && !rel; i++) { await new Promise(r => setTimeout(r, 5000)); rel = acha((await chamarFin({ ...base, passo: 'listar' })).lista) }
+      }
+      if (!rel) throw new Error('o relatório de liberações ainda não ficou pronto; tente "Recalcular" em alguns minutos')
+      const x = await chamarFin({ ...base, passo: 'ler', arquivo: rel.arquivo })
+      const r2 = v => Math.round(v * 100) / 100
+      let ini, fimS
+      if (x.primeiro && x.ultimo) { ini = r2(x.primeiro.saldo - x.primeiro.valor); fimS = r2(x.ultimo.saldo) }
+      else {
+        const g = Object.entries(x.grupos || {})
+        ini = r2(g.filter(([k]) => /^initial/i.test(k)).reduce((t, [, v]) => t + v.credito - v.debito, 0))
+        fimS = r2(ini + g.filter(([k]) => !/^initial/i.test(k)).reduce((t, [, v]) => t + v.credito - v.debito, 0))
+      }
+      const saques = r2((x.saques || []).reduce((t, s) => t - s.valor, 0))
+      linha('receber:mercadopago', ini, fimS, { arquivo: rel.arquivo, linhas: x.linhas, saques, grupos: x.grupos })
+    } catch (e) { avisos.push(`Mercado Pago: ${erroMsg(e)}`) }
+    try {
       // mídia: na DRE pela planilha da agência; no caixa pelas faturas de Tráfego Pago
       const r2 = x => Math.round(x * 100) / 100
       const midiaDre = (d.manuais || []).filter(m => m.conta === 'vm.midia').reduce((t, m) => t + +m.valor, 0)
@@ -369,6 +394,7 @@ function ProvaCompetencia({ d, fechado }) {
               {it.calc && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}><br />{it.calc}</span>}
               {it.detalhe?.contas_fim != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · {it.detalhe.contas_ini} → {it.detalhe.contas_fim} contas{it.detalhe.parciais ? ` (${it.detalhe.parciais} com pagamento parcial: valor cheio)` : ''}</span>}
               {it.detalhe?.liquido != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · líquido {brl(it.detalhe.liquido)} ({it.detalhe.recebiveis} recebíveis) − saques {brl(it.detalhe.repasses)}{it.detalhe.fonte ? ` (${it.detalhe.fonte}${it.detalhe.fonte === 'API' && Math.abs(it.detalhe.caixa - it.detalhe.repasses) >= 0.01 ? `; no caixa do Bling ${brl(it.detalhe.caixa)}` : ''})` : ''}</span>}
+              {it.detalhe?.arquivo && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · extrato do Mercado Pago ({it.detalhe.linhas} movimentos; saques no mês {brl(it.detalhe.saques)})</span>}
               {it.detalhe?.recargas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · recargas {brl(it.detalhe.recargas)} − consumo {brl(it.detalhe.consumo)}</span>}
               {it.detalhe?.paga != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · na DRE {brl(it.detalhe.dre)} − paga {brl(it.detalhe.paga)}</span>}
               {it.detalhe?.entradas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · entradas {brl(it.detalhe.entradas)} − contas {brl(it.detalhe.contas)}</span>}</td>

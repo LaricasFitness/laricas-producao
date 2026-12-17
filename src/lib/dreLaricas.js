@@ -396,7 +396,7 @@ export const ITENS_PROVA = [
   { id: 'receber:keeta', nome: 'Keeta: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
   { id: 'receber:anotaai', nome: 'Anota.AI: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
   { id: 'receber:pagarme', nome: 'Pagar.me: a receber (site e clube)', lado: 1, auto: true, variacao: true, calc: 'variação no mês: líquido dos recebíveis criados (API do Pagar.me) − repasses que caíram no banco' },
-  { id: 'receber:mercadopago', nome: 'Mercado Pago e Mercado Livre: a liberar', lado: 1, onde: 'Mercado Pago › Seu dinheiro › a liberar (+ saldo disponível não transferido)' },
+  { id: 'receber:mercadopago', nome: 'Mercado Pago (e Mercado Livre): saldo na conta', lado: 1, auto: true, calc: 'saldo disponível no começo e no fim do mês, pelo relatório de liberações da API do Mercado Pago (vendas liberadas − saques e pagamentos com o saldo)' },
   // Clube: o dinheiro entra pelo Pagar.me (junto com as TEDs de segunda), já coberto pelo item do Pagar.me
   { id: 'receber:bling', nome: 'Revenda e venda direta: a receber (Bling)', lado: 1, auto: true },
   { id: 'carteira:lalamove', nome: 'Lalamove: saldo da carteira', lado: 1, auto: true, variacao: true, calc: 'variação no mês: recargas pagas − corridas do relatório' },
