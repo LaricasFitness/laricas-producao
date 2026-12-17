@@ -271,6 +271,9 @@ export function montar(d, visao) {
   return v
 }
 
+// Nome da conta na visão: no caixa as contas de CMV mostram as compras pagas, não o fechamento de estoque
+export const nomeNaVisao = (p, visao) => visao === 'caixa' && p.grupo === 'cmv' ? p.nome.replace(/\s*\([^)]*\)\s*$/, '') + ' (compras pagas)' : p.nome
+
 // Totais e indicadores
 export function calcular(v, plano) {
   const g = id => plano.filter(p => p.grupo === id).reduce((t, p) => t + (v[p.id]?.valor || 0), 0)
@@ -392,9 +395,9 @@ export const ITENS_PROVA = [
   { id: 'receber:99food', nome: '99 Food: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
   { id: 'receber:keeta', nome: 'Keeta: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
   { id: 'receber:anotaai', nome: 'Anota.AI: a receber', lado: 1, auto: true, calc: 'repasses pagos depois do fim do mês que cobrem vendas até ele (caixa do Bling)' },
-  { id: 'receber:pagarme', nome: 'Pagar.me: a receber', lado: 1, auto: true, variacao: true, calc: 'variação no mês: líquido dos recebíveis criados (API do Pagar.me) − repasses que caíram no banco' },
+  { id: 'receber:pagarme', nome: 'Pagar.me: a receber (site e clube)', lado: 1, auto: true, variacao: true, calc: 'variação no mês: líquido dos recebíveis criados (API do Pagar.me) − repasses que caíram no banco' },
   { id: 'receber:mercadopago', nome: 'Mercado Pago e Mercado Livre: a liberar', lado: 1, onde: 'Mercado Pago › Seu dinheiro › a liberar (+ saldo disponível não transferido)' },
-  { id: 'receber:rits', nome: 'Clube (Rits Pay): a receber', lado: 1, onde: 'Rits Pay › Financeiro › a receber' },
+  // Clube: o dinheiro entra pelo Pagar.me (junto com as TEDs de segunda), já coberto pelo item do Pagar.me
   { id: 'receber:bling', nome: 'Revenda e venda direta: a receber (Bling)', lado: 1, auto: true },
   { id: 'carteira:lalamove', nome: 'Lalamove: saldo da carteira', lado: 1, auto: true, variacao: true, calc: 'variação no mês: recargas pagas − corridas do relatório' },
   { id: 'carteira:melhorenvio', nome: 'Melhor Envio: saldo da carteira', lado: 1, auto: true, variacao: true, calc: 'variação no mês: recargas pagas − etiquetas do relatório' },
@@ -511,7 +514,9 @@ export function prova(d, bal, balAnt, correios, mm) {
     return { ...it, ini, fim, delta, efeito: delta == null ? null : it.lado * delta, detalhe: linhaDe(it.id)?.detalhe || null }
   })
   // estimativas: consumo estimado × compras do mês (sem saldo que dê para conferir)
-  const pagarConta = k => d.pagar.filter(l => classificar(l, 'pagar', d).conta === k).reduce((t, l) => t + +l.valor, 0)
+  // compras líquidas: contas a pagar do mês − estornos recebidos no caixa (ex.: pedido de sacolas cancelado e devolvido)
+  const estornoCx = k => (vx[k]?.itens || []).filter(x => x.sinal > 0).reduce((t, x) => t + +x.l.valor, 0)
+  const pagarConta = k => d.pagar.filter(l => classificar(l, 'pagar', d).conta === k).reduce((t, l) => t + +l.valor, 0) - estornoCx(k)
   const embProd = d.cmv.filter(x => x.tipo === 'emb' && (x.ei_valor == null || x.ef_valor == null)).reduce((t, x) => t + (+x.cmv_valor || 0), 0)
   const envioComp = (vc['cmv.envio']?.itens || []).filter(x => x.tipo === 'envio' || x.tipo === 'sacola').reduce((t, x) => t + x.valor, 0)
   const estimativas = [

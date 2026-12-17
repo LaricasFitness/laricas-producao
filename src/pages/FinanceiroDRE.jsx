@@ -5,7 +5,7 @@ import {
   GRUPOS, NOME_GRUPO, CANAIS, carregarMes, montar, calcular, ponte, classificar, regraDe, totalPedidos, mesAnterior,
   parcelaDoMes, fimRateio, custoMarketing, TIPOS_MKT, conciliacaoCMV, ultimoDia, sinalCaixa, custoMkt,
   PROVA_DESDE, ITENS_PROVA, prova, abertoEm, correiosAPagarEm, pelaPlanilha,
-  REPASSE_SEMANAL, aReceberSemanal, variacaoCarteiras, repassesPagarme,
+  REPASSE_SEMANAL, aReceberSemanal, variacaoCarteiras, repassesPagarme, nomeNaVisao,
 } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import FinanceiroAno from './FinanceiroAno'
@@ -78,7 +78,6 @@ export default function FinanceiroDRE() {
 
 // No caixa o CMV é o que foi pago aos fornecedores no mês (o plano de contas descreve a competência:
 // "fechamento de estoque", "R$ por pedido")
-const nomeNaVisao = (p, visao) => visao === 'caixa' && p.grupo === 'cmv' ? p.nome.replace(/\s*\([^)]*\)\s*$/, '') + ' (compras pagas)' : p.nome
 
 // ── DRE ───────────────────────────────────────────────────────────────────────
 function TelaDRE({ d, fechado, onSalvo }) {
@@ -284,9 +283,9 @@ function ProvaCompetencia({ d, fechado }) {
     const linha = (item, saldo_ini, saldo, detalhe) => rows.push({ mes: d.mes, item, saldo_ini, saldo, origem: 'auto', por, em: agora, detalhe: { ...detalhe, calculado_em: agora } })
     // repasses do mês seguinte ainda não caíram: o fim do mês fica provisório até ~10 dias depois
     const provisorio = hoje < new Date(Date.parse(fim) + 10 * 864e5).toISOString().slice(0, 10)
-    // contas a pagar que a DRE não usa (regra "só no caixa": fretes de carteira, Tráfego Pago): fora do saldo a pagar
-    const planoSo = new Set(d.plano.filter(p => p.so_caixa).map(p => p.id))
-    const soCaixa = c => { const k = classificar(c, 'pagar', d); return k.como !== 'manual' && (k.soCaixa || planoSo.has(k.conta)) }
+    // contas a pagar que a DRE não usa (regra "só no caixa": fretes de carteira, Tráfego Pago): fora do saldo a pagar.
+    // As contas do plano que fecham pelo estoque (cmv.mp, cmv.emb...) ficam: o estoque e as estimativas usam essas compras.
+    const soCaixa = c => { const k = classificar(c, 'pagar', d); return k.como !== 'manual' && k.soCaixa }
     try {
       for (const tipo of ['pagar', 'receber']) {
         setOcupado(`Lendo no Bling as contas a ${tipo} pagas depois de ${dt(fimAnt)}…`)

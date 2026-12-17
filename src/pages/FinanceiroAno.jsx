@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { RefreshCw, Download } from 'lucide-react'
-import { GRUPOS, carregarMes, montar, calcular, pelaPlanilha } from '../lib/dreLaricas'
+import { GRUPOS, carregarMes, montar, calcular, pelaPlanilha, nomeNaVisao } from '../lib/dreLaricas'
 import { baixarXlsx } from '../lib/xlsx'
 import { ItensConta, useModoValor, SeletorValor, ValorPct } from './DreItens'
 
@@ -150,7 +150,7 @@ export default function FinanceiroAno({ ano }) {
       <td style={{ textAlign: 'right' }}>{vp(soma(doGrupo))}</td></tr>)
     if (!ab) continue
     const extras = e.g === 'vo' ? [{ id: '_sem', nome: '⚠ Despesa sem classificação', s: -1 }] : e.g === 'rec' ? [{ id: '_semrec', nome: '⚠ Receita sem classificação', s: 1 }] : []
-    for (const p of [...contas.map(p => ({ id: p.id, nome: p.nome, s: sinal(p.id) })), ...extras]) {
+    for (const p of [...contas.map(p => ({ id: p.id, nome: nomeNaVisao(p, visao), s: sinal(p.id) })), ...extras]) {
       if (!meses.some(m => valorConta(m, p.id, 1))) continue
       const aberto = det && det.conta === p.id ? meses.find(m => m.mes === det.mes) : null
       linhas.push(<tr key={p.id}><td style={{ paddingLeft: 26, fontSize: 12, color: p.id.startsWith('_') ? 'var(--danger)' : undefined }}>{p.nome}</td>
@@ -187,7 +187,7 @@ export default function FinanceiroAno({ ano }) {
       for (const p of plano.filter(p => p.grupo === e.g)) {
         const s = p.id === 'fin.desp' ? -1 : g.sinal
         if (!meses.some(m => valorConta(m, p.id, 1))) continue
-        rows.push({ linha: `${g.nome} › ${p.nome}`, ...Object.fromEntries(meses.map(m => [m.mes, valorConta(m, p.id, s)])), ano: soma(m => valorConta(m, p.id, s)) })
+        rows.push({ linha: `${g.nome} › ${nomeNaVisao(p, visao)}`, ...Object.fromEntries(meses.map(m => [m.mes, valorConta(m, p.id, s)])), ano: soma(m => valorConta(m, p.id, s)) })
       }
     }
     rows.push({ linha: '(+) Aportes, venda de ativo e outras entradas', ...Object.fromEntries(meses.map(m => [m.mes, aporte(m)])), ano: soma(aporte) })
