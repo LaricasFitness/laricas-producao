@@ -308,7 +308,7 @@ function ProvaCompetencia({ d, fechado }) {
       setOcupado('Recebíveis do Pagar.me…')
       const [pm, rep] = await Promise.all([chamarFin({ acao: 'pagarmeLiquido', de: d.mes + '-01', ate: mais1(fim) }), repassesPagarme(d.mes)])
       // saques pela API do Pagar.me (o que de fato saiu do saldo); sem eles, os repasses lançados no caixa do Bling
-      const api = pm.saques && pm.saques.saques != null ? pm.saques.saques : null
+      const api = pm.saques?.lista?.length ? pm.saques.saques : null
       const saiu = api ?? rep
       linha('receber:pagarme', 0, Math.round((pm.liquido - saiu) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: saiu, fonte: api != null ? 'API' : 'caixa do Bling', caixa: rep, saques: pm.saques?.lista || null, erroSaques: pm.saques?.erro || null })
     } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
