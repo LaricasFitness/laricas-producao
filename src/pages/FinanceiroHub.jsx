@@ -167,7 +167,8 @@ function TelaResultadoCanal() {
       )
     }
     const subtotal = (nome, ls) => {
-      const s = { canal: nome, pedidos: soma(ls, 'pedidos'), contrib: soma(ls, 'contrib') }
+      // por pedido só quando todos os canais do grupo têm a contagem de pedidos (o site não tem no faturamento)
+      const s = { canal: nome, pedidos: ls.some(x => x.bruta > 0 && !x.pedidos) ? 0 : soma(ls, 'pedidos'), contrib: soma(ls, 'contrib') }
       for (const col of COLUNAS) s[col.id] = soma(ls, col.id)
       return s
     }
