@@ -242,7 +242,8 @@ export function montar(d, visao) {
     for (const l of d.pagar) {
       if (l.id_bling && rateados.has(String(l.id_bling))) { add('_rateado', +l.valor, { tipo: 'pagar', l, c: classificar(l, 'pagar', d) }); continue }
       const c = classificar(l, 'pagar', d)
-      const fora = c.como !== 'manual' && (c.soCaixa || planoDe[c.conta]?.so_caixa || (shopifyCsv && /shopify/i.test(l.nome || '')))
+      // Equipamentos e obras (grupo inv): a compra fica só no caixa; na competência entra a depreciação (ajuste manual mensal)
+      const fora = planoDe[c.conta]?.grupo === 'inv' || (c.como !== 'manual' && (c.soCaixa || planoDe[c.conta]?.so_caixa || (shopifyCsv && /shopify/i.test(l.nome || ''))))
       add(fora ? '_socaixa' : (c.conta || '_sem'), +l.valor, { tipo: 'pagar', l, c })
     }
     // Reembolso/estorno recebido de uma despesa (entrada no extrato classificada numa conta de despesa): reduz a
@@ -261,7 +262,7 @@ export function montar(d, visao) {
       const c = classificar(l, 'caixa', d), g = planoDe[c.conta]?.grupo
       // rendimentos de aplicação e juros recebidos só existem no extrato: competência = mês em que entraram
       if (c.conta === 'fin.rec') { add('fin.rec', +l.valor, { tipo: 'caixa', l, c, sinal: 1 }); continue }
-      if (!c.conta || ['rec', 'fora', 'fin'].includes(g) || planoDe[c.conta]?.so_caixa || (c.como !== 'manual' && c.soCaixa)) continue
+      if (!c.conta || ['rec', 'fora', 'fin', 'inv'].includes(g) || planoDe[c.conta]?.so_caixa || (c.como !== 'manual' && c.soCaixa)) continue
       add(c.conta, -l.valor, { tipo: 'estorno', l, c })
     }
   } else {
@@ -329,7 +330,7 @@ export function ponte(d) {
     cmv: 'CMV do consumo (fechamento de estoque, envio estimado, auxiliares) contra as compras pagas no mês. Diferença = variação do estoque e compras a prazo.',
     vc: 'Comissões e taxas descontadas no repasse não saem do caixa; frete e meios de pagamento pagos em outro mês.',
     vm: 'Mídia da planilha da agência (competência) contra as faturas pagas no mês; produtos de influenciadores não têm caixa.',
-    inv: 'Equipamento: competência pela nota, caixa pelo pagamento.', fin: 'Rendimentos e tarifas.',
+    inv: 'Equipamento: no caixa pelo pagamento; na competência só a depreciação mensal (ajuste manual).', fin: 'Rendimentos e tarifas.',
   }
   for (const gr of GRUPOS) {
     if (gr.id === 'rec' || gr.id === 'fora') continue
