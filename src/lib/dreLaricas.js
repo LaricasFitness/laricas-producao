@@ -482,8 +482,9 @@ export async function variacaoCarteiras(mes) {
 }
 // Pagar.me: variação do a receber no mês = líquido dos recebíveis criados no mês (API) − repasses que caíram no banco
 export async function repassesPagarme(mes) {
-  const ls = await buscarTudo(() => supabase.from('dre_caixa_lancamentos').select('nome, valor, tipo').gte('data', mes + '-01').lte('data', ultimoDia(mes)).eq('tipo', 'receita').order('data'))
-  return Math.round(ls.filter(l => /pagar\.?me/i.test(l.nome || '')).reduce((t, l) => t + +l.valor, 0) * 100) / 100
+  // o Pagar.me é da Stone: a TED pode vir lançada como "Site - Stone" sem contato (ex.: 16/11/26)
+  const ls = await buscarTudo(() => supabase.from('dre_caixa_lancamentos').select('nome, historico, valor, tipo').gte('data', mes + '-01').lte('data', ultimoDia(mes)).eq('tipo', 'receita').order('data'))
+  return Math.round(ls.filter(l => /pagar\.?me|stone/i.test(`${l.nome || ''} ${l.historico || ''}`)).reduce((t, l) => t + +l.valor, 0) * 100) / 100
 }
 
 // Correios a pagar numa data: envios até a data cuja fatura vence depois dela (ou ainda sem vencimento)
