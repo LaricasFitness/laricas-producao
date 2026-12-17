@@ -358,8 +358,16 @@ export async function calcularTeorico(ini, fim) {
   }
 }
 
-// Custo unitário da ficha por SKU (código do rótulo): { mpUnit, embUnit } ou null se não houver ficha
-export async function custoPorSku() { return (await calcularTeorico(null, null)).custoSku }
+// Custo unitário da ficha por SKU (código do rótulo): { mpUnit, embUnit } ou null se não houver ficha.
+// Código antigo ou duplicado do Bling (pedido antigo, cadastro do Shopify) usa o do sistema: produto_codigo_alias.
+export async function custoPorSku() {
+  const [{ custoSku }, { data: alias }] = await Promise.all([
+    calcularTeorico(null, null),
+    supabase.from('produto_codigo_alias').select('codigo_antigo, codigo_atual'),   // sem a tabela: segue sem alias
+  ])
+  const atual = {}; for (const a of alias || []) atual[a.codigo_antigo] = a.codigo_atual
+  return codigo => custoSku(codigo) || (atual[codigo] ? custoSku(atual[codigo]) : null)
+}
 
 // ── CMV real de um mês ───────────────────────────────────────────
 // Mês fechado: devolve o congelado. Aberto: calcula ao vivo (provisório).
