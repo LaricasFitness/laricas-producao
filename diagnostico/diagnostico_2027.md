@@ -832,3 +832,46 @@ Proposta de uso (a validar):
 - Comissão da Nathalia calculada no sistema (base 12 mil + 5%; conta nova 8% + R$ 150).
 - Frete: cubagem de vários itens avulsos (frete caro no site).
 - Clube → compra programada na Shopify.
+
+---
+
+## Plano 2027 — versão de trabalho (20/12/2026)
+Definição (Lucas): **revenda = pontos de venda (Ironberg, HTC/BV Esportes, empórios, academias) + parcerias (Let's Poke)**. Clínicas (sócios), licenciados ES e contratos tipo Evollution ficam fora dessa conta.
+Regra do ano: **caixa de 2027 nunca negativo** — no mínimo 0 a 0 com ganho em outros indicadores.
+
+### Caixa do 1º semestre, mês a mês (R$ mil, estimativa)
+Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18 (mai–jun, baixa); Páscoa 28/03: compras 67 mil (jan −11, fev −25, mar −24, abr −6) e margem extra de 127 mil (mesma de 2026: +60 líquido) caindo 65% em mar e 35% em abr; custos novos: estagiária 2 + conteúdo 4 (+ Larissa CLT − fim da Vivi a partir de abr); comissão da Nathalia sobre Ironberg/HTC.
+| | Jan | Fev | Mar | Abr | Mai | Jun |
+|---|---|---|---|---|---|---|
+| Queima base | −15 | −15 | −12 | −12 | −18 | −18 |
+| Páscoa (compras + margem) | −11 | −25 | +59 | +38 | — | — |
+| Custos novos | −6,3 | −6,3 | −6,3 | −4,3 | −4,3 | −4,3 |
+| Ironberg (BF jan; Alphaville + SC abr) | +2,9 | +2,9 | +2,9 | +5,8 | +5,8 | +5,8 |
+| HTC (+1 unidade/mês) | +0,3 | +0,5 | +0,8 | +1,0 | +1,3 | +1,5 |
+| Carteira Nathalia + piso de preço | +0,5 | +1,0 | +1,5 | +2,0 | +2,5 | +3,0 |
+| Delivery BV (99/Keeta, anúncios) | +0,5 | +1,0 | +1,5 | +1,5 | +1,5 | +1,5 |
+| Increase renegociada | — | +1,0 | +1,0 | +1,0 | +1,0 | +1,0 |
+| Site no automático (rebranding) | — | — | — | +1,0 | +1,0 | +1,0 |
+| Comissão Nathalia (Ironberg/HTC) | −0,5 | −0,5 | −0,5 | −1,0 | −1,1 | −1,1 |
+| Investimentos (lançamento, displays, embalagem do pote) | — | −2 | −7 | −6 | −5 | — |
+| **Resultado do mês** | **−29** | **−42** | **+41** | **+27** | **−15** | **−10** |
+| **Saldo (início ≈ 222)** | **193** | **151** | **192** | **219** | **204** | **194** |
+- 1º semestre: **−28 mil**. Para o ano fechar ≥ 0, o 2º semestre precisa gerar ≥ +28 mil (Tatuapé, HTC cheio, Black Friday e Natal). Sem folga: as metas abaixo são para criar essa folga.
+
+### 3 grandes metas de 2027 (proposta)
+1. **Caixa:** fechar 2027 com saldo ≥ o de 1º/jan (~R$ 222 mil), sem nunca ficar abaixo de R$ 140 mil.
+2. **Revenda (pontos de venda + parcerias):** de ~R$ 15 mil/mês hoje para **R$ 40 mil/mês em dez/27** (Ironberg 3 unidades, HTC 15 unidades, carteira crescendo), com recompra a cada 15 dias.
+3. **Delivery:** todas as lojas com margem de contribuição ≥ 22% e 4 lojas rodando em dez (BV, BK, ZN, Tatuapé), com cardápio de sobremesa fresca (bolo de pote, pão de mel 60g).
+
+### 1º trimestre (jan–mar)
+- Caixa: piso de fev ≥ R$ 145 mil; saldo no fim de mar ≥ R$ 185 mil.
+- Revenda: Ironberg BF recorrente (≥ R$ 6 mil/mês); HTC com 6 unidades; Nathalia com rotina de 15 dias e tabela com piso; **pontos de venda ≥ R$ 20 mil/mês em março**.
+- Delivery: 99 e Keeta com o cardápio do iFood; BV ≥ 22%; prova de BK/ZN rodando; Maringá encaminhado (licenciado ou saída).
+- Páscoa + rebranding: vendas da Páscoa ≥ 2026 + 15%; rebranding lançado; sem ruptura.
+- Equipe: estagiária contratada; Virginia liderando produção + expedição.
+
+### 2º trimestre (abr–jun)
+- Caixa: saldo no fim de jun ≥ R$ 195 mil; a partir de mai nenhum mês pior que −R$ 15 mil.
+- Revenda: Alphaville e São Caetano ativos; HTC com 9 unidades; **pontos de venda ≥ R$ 28 mil/mês em junho**.
+- Delivery: decisão BK/ZN/Maringá em abril; Tatuapé contratado para agosto; bolo de pote e pão de mel 60g fixos no cardápio; todas as lojas ≥ 22%.
+- **Gatilho de abril:** se o saldo do fim de abril ficar abaixo de R$ 210 mil, o conteúdo cai para R$ 2 mil/mês e os investimentos de mai–jun são adiados.
