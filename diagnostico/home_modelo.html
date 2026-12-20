@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modelo de home — Laricas Fitness (proposta de conversão)</title>
+<style>
+:root{--roxo:#4a2466;--roxo2:#5b2c83;--lilas:#f3ecf8;--lilas2:#e6d8f1;--creme:#fbf7f2;--txt:#2d1d38;--cinza:#6f6378;--verde:#2f7d4f;--nota:#ffb703}
+*{box-sizing:border-box}body{margin:0;font-family:"DM Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--txt);background:#ddd}
+a{color:inherit;text-decoration:none}
+/* barra de controle do modelo (não faz parte da loja) */
+.ctl{position:sticky;top:0;z-index:50;background:#1d1424;color:#fff;display:flex;gap:10px;align-items:center;padding:8px 14px;font-size:13px}
+.ctl b{margin-right:auto}.ctl button{background:#3a2a46;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}.ctl button.on{background:var(--nota);color:#1d1424}
+.frame{margin:0 auto;background:#fff;transition:max-width .3s;max-width:1280px;box-shadow:0 0 30px rgba(0,0,0,.15)}
+.frame.mob{max-width:390px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+/* notas */
+.n{position:relative}
+.pin{position:absolute;top:10px;right:10px;z-index:5;background:var(--nota);color:#1d1424;font-weight:700;font-size:12px;border-radius:14px;padding:5px 10px;max-width:330px;box-shadow:0 3px 10px rgba(0,0,0,.2);line-height:1.35}
+.pin i{font-style:normal;display:block;font-weight:400;margin-top:3px}
+.hide-notes .pin{display:none}
+/* topo */
+.ann{background:var(--roxo);color:#fff;text-align:center;font-size:13px;padding:9px 12px;letter-spacing:.2px}
+.ann b{color:#ffd88a}
+header{border-bottom:1px solid #eee}
+.hd{display:flex;align-items:center;gap:28px;height:72px}
+.logo{font-family:Georgia,serif;font-size:26px;color:var(--roxo);letter-spacing:2px;line-height:.9}
+.logo small{display:block;font-size:9px;letter-spacing:6px;font-family:inherit}
+nav{display:flex;gap:22px;font-size:14px;font-weight:500}
+nav a.dest{color:var(--roxo2);font-weight:700}
+.icons{margin-left:auto;display:flex;gap:16px;font-size:18px}
+/* hero */
+.hero{background:linear-gradient(120deg,var(--creme) 0%,var(--lilas) 100%)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:30px;align-items:center;padding-top:44px;padding-bottom:44px}
+.selo{display:inline-block;background:#fff;border:1px solid var(--lilas2);border-radius:99px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--roxo2)}
+.hero h1{font-family:Georgia,serif;font-size:46px;line-height:1.08;margin:16px 0 14px;color:var(--roxo)}
+.hero p.sub{font-size:18px;color:var(--cinza);margin:0 0 22px;line-height:1.5}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;border-radius:10px;padding:15px 24px;font-weight:700;font-size:15px}
+.btn.p{background:var(--roxo2);color:#fff;box-shadow:0 6px 16px rgba(91,44,131,.3)}
+.btn.s{background:#fff;color:var(--roxo2);border:2px solid var(--roxo2)}
+.prova{display:flex;align-items:center;gap:10px;margin-top:20px;font-size:14px;color:var(--cinza)}
+.prova .st{color:#f5a623;font-size:16px;letter-spacing:1px}
+.hero .img{border-radius:22px;overflow:hidden;aspect-ratio:1/1;background:#fff;box-shadow:0 20px 40px rgba(74,36,102,.18)}
+.hero .img img{width:100%;height:100%;object-fit:cover}
+.prazo{margin-top:16px;background:#fff6e5;border:1px dashed #e7b35a;border-radius:10px;padding:9px 12px;font-size:13px;color:#7a4b00}
+/* faixa de confiança */
+.trust{background:#fff;border-bottom:1px solid #eee}
+.trust .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding-top:18px;padding-bottom:18px}
+.trust div{display:flex;gap:10px;align-items:center;font-size:13px;line-height:1.3}
+.trust span.i{flex:0 0 38px;height:38px;border-radius:50%;background:var(--lilas);display:flex;align-items:center;justify-content:center;font-size:18px}
+.trust b{display:block;font-size:14px}
+/* blocos */
+section.b{padding:54px 0}
+.tt{text-align:center;margin-bottom:28px}
+.tt small{color:var(--roxo2);font-weight:700;letter-spacing:2px;font-size:12px}
+.tt h2{font-family:Georgia,serif;font-size:32px;margin:8px 0;color:var(--roxo)}
+.tt p{color:var(--cinza);margin:0}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.big{position:relative;border-radius:20px;overflow:hidden;min-height:340px;color:#fff;display:flex;align-items:flex-end}
+.big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.big:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(40,15,55,.85))}
+.big .c{position:relative;z-index:2;padding:24px}
+.big h3{font-family:Georgia,serif;font-size:26px;margin:0 0 6px}
+.big p{margin:0 0 14px;opacity:.92;font-size:15px}
+.big .btn{padding:11px 18px;font-size:14px;background:#fff;color:var(--roxo2)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.card{background:#fff;border:1px solid #eee;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.card .ph{aspect-ratio:1/1;background:var(--creme);position:relative}
+.card .ph img{width:100%;height:100%;object-fit:cover}
+.tag{position:absolute;top:10px;left:10px;background:var(--roxo2);color:#fff;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px}
+.tag.v{background:var(--verde)}
+.card .in{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card h4{margin:0;font-size:14px;line-height:1.3;font-weight:600}
+.card .st{color:#f5a623;font-size:12px}.card .st span{color:var(--cinza)}
+.pr{font-size:17px;font-weight:700;color:var(--roxo)}.pr s{font-size:12px;color:#aaa;font-weight:400;margin-left:6px}
+.pr small{display:block;font-size:12px;color:var(--verde);font-weight:600}
+.add{margin-top:auto;background:var(--roxo2);color:#fff;text-align:center;border-radius:8px;padding:10px;font-weight:700;font-size:13px}
+/* monte sua caixa */
+.box{background:var(--lilas)}
+.monte{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mini .card .ph{aspect-ratio:4/3}
+.qty{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--lilas2);border-radius:8px;margin-top:auto}
+.qty span{padding:7px 12px;font-weight:700;color:var(--roxo2)}
+.resumo{background:#fff;border-radius:16px;padding:20px;position:sticky;top:60px;box-shadow:0 8px 24px rgba(74,36,102,.1)}
+.resumo h4{margin:0 0 10px;font-family:Georgia,serif;font-size:20px;color:var(--roxo)}
+.faixas{font-size:13px;margin:12px 0;display:flex;flex-direction:column;gap:6px}
+.faixas div{display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:var(--creme)}
+.faixas div.ok{background:#e7f4ec;color:var(--verde);font-weight:600}
+.bar{height:9px;background:var(--lilas2);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:58%;background:linear-gradient(90deg,#9b6cc6,#5b2c83)}
+/* reviews */
+.rev{display:grid;grid-template-columns:260px 1fr 1fr 1fr;gap:16px;align-items:stretch}
+.nota{background:var(--roxo);color:#fff;border-radius:16px;padding:22px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.nota b{font-size:46px;font-family:Georgia,serif}
+.rv{background:var(--creme);border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:var(--cinza)}
+.rv .st{color:#f5a623}
+/* compra programada */
+.prog{background:linear-gradient(120deg,var(--roxo) 0%,#6d3a98 100%);color:#fff;border-radius:22px;padding:34px;display:grid;grid-template-columns:1.3fr 1fr;gap:24px;align-items:center}
+.prog h3{font-family:Georgia,serif;font-size:28px;margin:6px 0 10px}
+.prog ul{margin:0;padding-left:18px;line-height:1.8;opacity:.95}
+.prog .btn{background:#fff;color:var(--roxo2)}
+/* frete */
+.frete{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fr{border:1px solid var(--lilas2);border-radius:14px;padding:16px;text-align:center}
+.fr b{display:block;font-size:22px;color:var(--roxo);margin:6px 0}
+.fr small{color:var(--cinza)}
+/* delivery */
+.deliv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.deliv a{background:#fff;border:1px solid #eee;border-radius:14px;padding:16px;display:flex;gap:12px;align-items:center;font-size:14px}
+.deliv span{font-size:26px}
+/* faq */
+.faq{max-width:780px;margin:0 auto}
+details{border-bottom:1px solid #eee;padding:14px 0}
+summary{font-weight:600;cursor:pointer}
+details p{color:var(--cinza);margin:8px 0 0;line-height:1.55}
+footer{background:#1d1424;color:#cbbfd5;padding:30px 0;font-size:13px}
+/* celular */
+.mob .hd nav{display:none}
+.mob .hero .wrap{grid-template-columns:1fr;padding-top:24px;padding-bottom:28px}
+.mob .hero .img{order:-1;aspect-ratio:4/3}
+.mob .hero h1{font-size:31px}.mob .hero p.sub{font-size:15px}
+.mob .btn{flex:1;text-align:center;padding:14px 10px}
+.mob .trust .wrap{grid-template-columns:1fr 1fr}
+.mob .duo,.mob .monte,.mob .prog,.mob .rev{grid-template-columns:1fr}
+.mob .grid{grid-template-columns:1fr 1fr;gap:10px}
+.mob .mini{grid-template-columns:1fr 1fr}
+.mob .frete,.mob .deliv{grid-template-columns:1fr 1fr}
+.mob .tt h2{font-size:25px}.mob section.b{padding:36px 0}
+.mob .big{min-height:260px}
+.mob .pin{position:relative;top:auto;right:auto;display:block;margin:8px 12px;max-width:none}
+.mob .resumo{position:relative;top:0}
+.mob .sticky-cta{display:flex}
+.sticky-cta{display:none;position:sticky;bottom:0;background:#fff;border-top:1px solid #eee;padding:10px 12px;gap:8px;z-index:20}
+.sticky-cta .btn{padding:12px}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <b>Modelo de home · Laricas Fitness · proposta para conversão (não publicado)</b>
+  <button id="bDesk" class="on">Computador</button>
+  <button id="bMob">Celular</button>
+  <button id="bNotas" class="on">Notas: ligadas</button>
+</div>
+
+<div class="frame" id="frame">
+
+<!-- 1. Barra de aviso -->
+<div class="n">
+  <div class="ann">Frete grátis: <b>SP Capital acima de R$ 199</b> · Sul e Sudeste acima de R$ 249 · Cupom <b>PRIMEIRA</b> = 10% OFF na 1ª compra</div>
+  <div class="pin">1 · Barra fixa, sem rotação <i>Hoje as mensagens giram e o cliente vê uma por vez. Uma frase só, com as duas regras que mais vendem.</i></div>
+</div>
+
+<header><div class="wrap hd">
+  <div class="logo">LARICAS<small>FITNESS</small></div>
+  <nav>
+    <a class="dest" href="#">Presentes</a>
+    <a href="#">Monte sua caixa</a>
+    <a href="#">Mais vendidos</a>
+    <a href="#">Combos</a>
+    <a href="#">Compra programada</a>
+    <a href="#">Delivery SP</a>
+  </nav>
+  <div class="icons">🔍 👤 🛍️</div>
+</div></header>
+
+<!-- 2. Hero -->
+<section class="hero n">
+  <div class="pin">2 · Proposta de valor em 5 segundos <i>Hoje o topo é só um banner. Aqui: o que é, para quem, prova social e dois caminhos (presentear ou montar a caixa).</i></div>
+  <div class="wrap">
+    <div>
+      <span class="selo">★ 4,9 · mais de 399 avaliações</span>
+      <h1>Doce de verdade, sem adição de açúcar e com whey protein</h1>
+      <p class="sub">Chocotones, pães de mel e barras recheadas feitos para quem não abre mão do sabor. Perfeitos para presentear — ou para a sua larica de todo dia.</p>
+      <div class="btns">
+        <a class="btn p" href="#">🎁 Quero presentear</a>
+        <a class="btn s" href="#">Montar minha caixa</a>
+      </div>
+      <div class="prova"><span class="st">★★★★★</span> “Nem parece doce fit.” — cliente verificada</div>
+      <div class="prazo">🎄 <b>Espaço sazonal:</b> prazo de Natal, Páscoa, Dia das Mães (“peça até 21/12 para receber antes do Natal”).</div>
+    </div>
+    <div class="img"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/Mini_Chocotones_Duo_Laricas_Fitness.png" alt=""></div>
+  </div>
+</section>
+
+<!-- 3. Confiança -->
+<div class="trust n">
+  <div class="pin">3 · Objeções respondidas logo de cara <i>Saúde, frete, rapidez e segurança, antes de rolar a página.</i></div>
+  <div class="wrap">
+    <div><span class="i">🚫</span><span><b>Sem adição de açúcares</b>adoçados naturalmente</span></div>
+    <div><span class="i">💪</span><span><b>Com whey protein</b>mais proteína em cada mordida</span></div>
+    <div><span class="i">🚚</span><span><b>Frete grátis</b>a partir de R$ 199 em SP</span></div>
+    <div><span class="i">⚡</span><span><b>Entrega em 1 dia</b>em SP Capital</span></div>
+  </div>
+</div>
+
+<!-- 4. Presentes -->
+<section class="b n">
+  <div class="pin">4 · Presente como vitrine <i>Decisão de 17/12: o presente é a vitrine do site. Duas portas grandes em vez de 3 carrosséis parecidos.</i></div>
+  <div class="wrap">
+    <div class="tt"><small>PARA PRESENTEAR</small><h2>Presentes que ninguém esquece</h2><p>Latas e combos prontos, com embalagem de presente.</p></div>
+    <div class="duo">
+      <a class="big" href="#"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/ChatGPT_Image_28_08_2026_14_10_08.png" alt=""><div class="c"><h3>Latas Laricas</h3><p>Mini chocotones, mini pães de mel ou bolinho de cenoura · a partir de R$ 109,90</p><span class="btn">Ver latas</span></div></a>
+      <a class="big" href="#"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/01-Combo.jpg" alt=""><div class="c"><h3>Combos para presentear</h3><p>Seleções prontas dos nossos campeões · de R$ 119,90 a R$ 269,90</p><span class="btn">Ver combos</span></div></a>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Mais vendidos -->
+<section class="b n" style="background:var(--creme)">
+  <div class="pin">5 · Mais vendidos com preço “de/por” e economia em R$ <i>Combos de R$ 200 a 270 ficam acima do frete grátis e são a faixa de maior margem (pedidos de R$ 250+ deixam ~52%).</i></div>
+  <div class="wrap">
+    <div class="tt"><small>OS FAVORITOS</small><h2>Mais vendidos</h2><p>Os que mais voltam para a casa das nossas clientes.</p></div>
+    <div class="grid">
+      <div class="card"><div class="ph"><span class="tag">Mais vendido</span><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/pao-de-mel-zero-acucar-laricas-fitness-whey-protein_659e662e-23d0-4fef-9742-b170f7ac5b7e.png" alt=""></div><div class="in"><h4>Combo Pão de Mel Proteico · 12 un.</h4><div class="st">★★★★★ <span>(avaliações)</span></div><div class="pr">R$ 239,90<s>R$ 298,80</s><small>Economize R$ 58,90 · frete grátis Sul/Sudeste</small></div><a class="add" href="#">Adicionar</a></div></div>
+      <div class="card"><div class="ph"><span class="tag v">−20%</span><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/Barras-recheadas-laricas-fitness-zero-acucar-proteica-2.png" alt=""></div><div class="in"><h4>Combo Barras Recheadas · 5 un.</h4><div class="st">★★★★★ <span>(avaliações)</span></div><div class="pr">R$ 269,90<s>R$ 339,50</s><small>Economize R$ 69,60 · frete grátis Sul/Sudeste</small></div><a class="add" href="#">Adicionar</a></div></div>
+      <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/02-Combo_1.webp" alt=""></div><div class="in"><h4>Combo Barras &amp; Clássicos</h4><div class="st">★★★★★ <span>(avaliações)</span></div><div class="pr">R$ 209,90<s>R$ 259,30</s><small>Economize R$ 49,40 · frete grátis SP</small></div><a class="add" href="#">Adicionar</a></div></div>
+      <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/MiniBolosRecheadosGourmetemQuatroSabores.png" alt=""></div><div class="in"><h4>Combo Chocotones · 4 sabores</h4><div class="st">★★★★★ <span>(avaliações)</span></div><div class="pr">R$ 99,60<s>R$ 119,60</s><small>Economize R$ 20,00</small></div><a class="add" href="#">Adicionar</a></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Monte sua caixa -->
+<section class="b box n">
+  <div class="pin">6 · “Monte sua caixa” no lugar de unidades soltas <i>Decisão de 17/12: o avulso vira caixa montada. O resumo ao lado mostra quanto falta para o frete grátis (a mesma lógica da barra do carrinho) e puxa o pedido de R$ 25 para R$ 199+.</i></div>
+  <div class="wrap">
+    <div class="tt"><small>DO SEU JEITO</small><h2>Monte sua caixa</h2><p>Escolha seus sabores. Quanto mais itens, menor o preço por unidade.</p></div>
+    <div class="monte">
+      <div class="mini">
+        <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/Minichocotonedepistaciocremoso.png" alt=""></div><div class="in"><h4>Chocotone de Pistache</h4><div class="pr">R$ 24,90<s>R$ 29,90</s></div><div class="qty"><span>−</span>2<span>+</span></div></div></div>
+        <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/1_-_Site-2.png" alt=""></div><div class="in"><h4>Pão de Mel de Doce de Leite</h4><div class="pr">R$ 24,90</div><div class="qty"><span>−</span>2<span>+</span></div></div></div>
+        <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/Bolinho_de_Cenoura_Fit.png" alt=""></div><div class="in"><h4>Bolinho de Cenoura Fit</h4><div class="pr">R$ 24,90</div><div class="qty"><span>−</span>1<span>+</span></div></div></div>
+        <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/1-Site.png" alt=""></div><div class="in"><h4>Barra Recheada Doce de Leite</h4><div class="pr">R$ 69,90</div><div class="qty"><span>−</span>0<span>+</span></div></div></div>
+        <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/Doce_de_Leite_Fitness_com_WHEY.png" alt=""></div><div class="in"><h4>Doce de Leite com Whey 280g</h4><div class="pr">R$ 79,90</div><div class="qty"><span>−</span>0<span>+</span></div></div></div>
+        <div class="card"><div class="ph"><img src="https://cdn.shopify.com/s/files/1/0844/0165/1996/files/Mini_Chocotones_Duo_Laricas_Fitness.png" alt=""></div><div class="in"><h4>+ outros sabores</h4><div class="pr" style="font-size:14px">avelã, brigadeiro, doce de leite, cookies'n cream…</div></div></div>
+      </div>
+      <div class="resumo">
+        <h4>Sua caixa · 5 itens</h4>
+        <div style="font-size:14px;color:var(--cinza)">Subtotal <b style="float:right;color:var(--txt)">R$ 115,08</b></div>
+        <div style="font-size:13px;color:var(--verde);margin-top:4px">Desconto por quantidade aplicado: −R$ 9,42</div>
+        <div class="bar"><i></i></div>
+        <div style="font-size:13px">Faltam <b>R$ 83,92</b> para <b>frete grátis em SP Capital</b></div>
+        <div class="faixas">
+          <div><span>SP Capital</span><span>R$ 199</span></div>
+          <div><span>Sul e Sudeste</span><span>R$ 249</span></div>
+          <div><span>Centro-Oeste</span><span>R$ 349</span></div>
+        </div>
+        <a class="btn p" style="display:block;text-align:center" href="#">Finalizar minha caixa</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Avaliações -->
+<section class="b n">
+  <div class="pin">7 · Avaliações no meio da página <i>Hoje ficam no fim, em inglês (“Let customers speak for us”). Traduzir e subir. Usar só avaliações reais do Judge.me.</i></div>
+  <div class="wrap">
+    <div class="tt"><small>QUEM PROVA, VOLTA</small><h2>O que nossas clientes dizem</h2></div>
+    <div class="rev">
+      <div class="nota"><b>4,9</b><span style="color:#ffd88a">★★★★★</span><span style="font-size:13px;opacity:.85;margin-top:6px">399+ avaliações verificadas</span></div>
+      <div class="rv"><div class="st">★★★★★</div>[avaliação real do Judge.me]<br><br><b>Nome · produto</b></div>
+      <div class="rv"><div class="st">★★★★★</div>[avaliação real do Judge.me]<br><br><b>Nome · produto</b></div>
+      <div class="rv"><div class="st">★★★★★</div>[avaliação real do Judge.me]<br><br><b>Nome · produto</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Compra programada -->
+<section class="b n" style="padding-top:0">
+  <div class="pin">8 · Compra programada (fase 2) <i>Decisão de 17/12: o clube vira “compra programada” dentro da Shopify, sem comunidade. O bloco só entra quando o recurso existir.</i></div>
+  <div class="wrap">
+    <div class="prog">
+      <div>
+        <small style="letter-spacing:2px;font-weight:700;opacity:.8">COMPRA PROGRAMADA</small>
+        <h3>Sua larica chega sozinha, todo mês</h3>
+        <ul><li>Escolha a caixa e a frequência</li><li>Preço especial em todos os envios</li><li>Pause ou cancele quando quiser</li></ul>
+      </div>
+      <div style="text-align:center"><a class="btn" href="#">Programar minha caixa</a><div style="font-size:12px;opacity:.8;margin-top:8px">sem fidelidade · sem taxa</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. Frete -->
+<section class="b n" style="background:var(--creme)">
+  <div class="pin">9 · Regras de frete às claras <i>Iguais às da Frenet e da barra do carrinho. Quem é de fora de SP descobre antes do checkout que também tem frete grátis.</i></div>
+  <div class="wrap">
+    <div class="tt"><small>ENTREGA</small><h2>Frete grátis para quase todo o Brasil</h2></div>
+    <div class="frete">
+      <div class="fr">SP Capital<b>R$ 199</b><small>entrega em 1 dia útil</small></div>
+      <div class="fr">Sul e Sudeste<b>R$ 249</b><small>2 a 4 dias úteis</small></div>
+      <div class="fr">Centro-Oeste<b>R$ 349</b><small>3 a 5 dias úteis</small></div>
+      <div class="fr">Demais regiões<b>consulte</b><small>calcule no carrinho</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Delivery -->
+<section class="b n">
+  <div class="pin">10 · Ponte para o delivery <i>Quem está em SP e quer agora vai para o iFood/99 das lojas, em vez de sair do site sem comprar.</i></div>
+  <div class="wrap">
+    <div class="tt"><small>QUER HOJE?</small><h2>Peça pelo delivery</h2><p>Na Grande SP, nossas lojas entregam em minutos.</p></div>
+    <div class="deliv">
+      <a href="#"><span>🛵</span><div><b>iFood</b><br>Laricas Fitness</div></a>
+      <a href="#"><span>🛵</span><div><b>99Food</b><br>Laricas Fitness</div></a>
+      <a href="#"><span>🛵</span><div><b>Keeta</b><br>Laricas Fitness</div></a>
+    </div>
+  </div>
+</section>
+
+<!-- 11. FAQ -->
+<section class="b n" style="padding-top:0">
+  <div class="pin">11 · Dúvidas frequentes <i>Tira dúvidas que hoje vão para o WhatsApp e seguram a compra. Textos a validar com você.</i></div>
+  <div class="wrap faq">
+    <div class="tt"><h2>Dúvidas frequentes</h2></div>
+    <details open><summary>“Sem adição de açúcares” é a mesma coisa que zero açúcar?</summary><p>[texto a validar: diferença entre sem adição e zero, adoçantes usados]</p></details>
+    <details><summary>Quanto tempo os doces duram?</summary><p>[texto a validar: validade fora e dentro da geladeira]</p></details>
+    <details><summary>Em quanto tempo recebo?</summary><p>[texto a validar: prazos por região e dias de envio]</p></details>
+    <details><summary>Posso mandar como presente para outra pessoa?</summary><p>[texto a validar: endereço diferente, cartão, nota fiscal sem preço]</p></details>
+  </div>
+</section>
+
+<div class="sticky-cta n"><a class="btn p" href="#">🎁 Presentear</a><a class="btn s" href="#">Montar caixa</a></div>
+
+<footer><div class="wrap">Laricas Fitness · rodapé atual (menu, Laricas Club, revenda, políticas, redes sociais)</div></footer>
+</div>
+
+<script>
+var f=document.getElementById('frame'),d=document.getElementById('bDesk'),m=document.getElementById('bMob'),n=document.getElementById('bNotas');
+d.onclick=function(){f.classList.remove('mob');d.classList.add('on');m.classList.remove('on')};
+m.onclick=function(){f.classList.add('mob');m.classList.add('on');d.classList.remove('on')};
+n.onclick=function(){document.body.classList.toggle('hide-notes');var on=!document.body.classList.contains('hide-notes');n.classList.toggle('on',on);n.textContent='Notas: '+(on?'ligadas':'desligadas')};
+</script>
+</body>
+</html>

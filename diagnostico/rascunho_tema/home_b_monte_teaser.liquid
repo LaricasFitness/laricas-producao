@@ -1,0 +1,31 @@
+<style>
+.lfb{--r:#4a2466;--r2:#5b2c83;--l:#f3ecf8;--c:#6f6378;background:var(--l);padding:30px 0;color:#2d1d38;font-size:15px}
+.lfb *{box-sizing:border-box}.lfb a{text-decoration:none;color:inherit}
+.lfb .w{max-width:1160px;margin:0 auto;padding:0 16px}
+.lfb .tt{text-align:center;margin-bottom:16px}.lfb .tt small{color:var(--r2);font-weight:700;letter-spacing:2px;font-size:11px}
+.lfb .tt h2{font-size:24px;margin:6px 0 4px;color:var(--r)}.lfb .tt p{color:var(--c);margin:0;font-size:14px}
+.lfb .row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+.lfb .row::-webkit-scrollbar{display:none}
+.lfb .cd{flex:0 0 42%;scroll-snap-align:start;background:#fff;border-radius:14px;overflow:hidden}
+.lfb .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+.lfb .cd div{padding:8px 10px 10px;font-size:13px;line-height:1.3}.lfb .cd b{display:block;color:var(--r);margin-top:4px;font-size:15px}
+.lfb .how{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0;text-align:center;font-size:12px;color:var(--c)}
+.lfb .how span{display:block;width:30px;height:30px;line-height:30px;border-radius:50%;background:var(--r2);color:#fff;font-weight:700;margin:0 auto 6px}
+.lfb .cta{display:block;text-align:center;background:var(--r2);color:#fff!important;border-radius:12px;padding:15px;font-weight:700;box-shadow:0 6px 14px rgba(91,44,131,.28)}
+.lfb .hint{text-align:center;font-size:13px;color:var(--c);margin-top:8px}
+@media(min-width:750px){.lfb{padding:50px 0}.lfb .tt h2{font-size:32px}.lfb .cd{flex:0 0 calc(25% - 8px)}.lfb .cta{max-width:360px;margin:0 auto}}
+</style>
+<div class="lfb"><div class="w">
+  <div class="tt"><small>DO SEU JEITO</small><h2>Monte sua caixa</h2><p>Escolha os sabores. Quanto mais itens, mais você economiza.</p></div>
+  <div class="row">
+  {%- assign n = 0 -%}
+  {%- for p in collections['doces-proteicos-sem-acucar'].products -%}
+    {%- if p.available and p.price <= 3000 and n < 8 -%}
+      {%- assign n = n | plus: 1 -%}
+      <a class="cd" href="/collections/doces-proteicos-sem-acucar?view=monte-sua-caixa"><img src="{{ p.featured_image | image_url: width: 400 }}" alt="" loading="lazy">{%- assign parts = p.title | replace: ' – ', ' - ' | replace: ' | ', ' - ' | split: ' - ' -%}{%- assign nm = parts[0] -%}{%- if nm contains 'Sem Adição' and parts[1] -%}{%- assign nm = nm | remove: ' Sem Adição de Açúcares' | remove: ' Sem Adição de Açúcar' | append: ' ' | append: parts[1] -%}{%- endif -%}<div>{{ nm }}<b>{{ p.price | money }}</b></div></a>
+    {%- endif -%}
+  {%- endfor -%}
+  </div>
+  <div class="how"><div><span>1</span>Escolha os sabores</div><div><span>2</span>Ganhe desconto por quantidade</div><div><span>3</span>R$ 199 = frete grátis em SP</div></div>
+  <a class="cta" href="/collections/doces-proteicos-sem-acucar?view=monte-sua-caixa">Montar minha caixa</a>
+</div></div>

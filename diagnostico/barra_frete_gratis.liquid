@@ -1,0 +1,56 @@
+<style>@media (max-width:749px){#lf-frete .lf-track{margin-top:44px}#lf-frete .lf-track>div:nth-child(5){top:auto;bottom:18px}}</style>
+<style>#lf-frete .lf-fill,#lf-frete .lf-mk{display:block!important}</style>
+<style>
+#lf-frete{max-width:var(--page-width,120rem);margin:2rem auto 0;padding:0 1.5rem}
+#lf-frete .lf-card{background:linear-gradient(135deg,#faf6fd 0%,#f1e8f8 100%);border:1px solid #e6d8f1;border-radius:16px;padding:18px 26px 14px 20px;box-shadow:0 4px 14px rgba(91,44,131,.08);color:#3d2352}
+#lf-frete .lf-top{display:flex;align-items:center;gap:12px}
+#lf-frete .lf-ico{flex:0 0 40px;height:40px;border-radius:50%;background:#5b2c83;display:flex;align-items:center;justify-content:center}
+#lf-frete .lf-ico svg{width:22px;height:22px;fill:#fff}
+#lf-frete .lf-msg{font-size:1.5rem;line-height:1.35}
+#lf-frete .lf-msg b{color:#5b2c83}
+#lf-frete .lf-track{position:relative;height:10px;background:#e6d8f1;border-radius:99px;margin:24px 10px 34px}
+#lf-frete .lf-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:linear-gradient(90deg,#9b6cc6,#5b2c83);transition:width .6s ease}
+#lf-frete .lf-mk{position:absolute;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #d3bfe4;transition:all .3s}
+#lf-frete .lf-mk.ok{background:#5b2c83;border-color:#5b2c83}
+#lf-frete .lf-mk.ok:after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#lf-frete .lf-lb{position:absolute;top:18px;transform:translateX(-50%);font-size:1.1rem;white-space:nowrap;text-align:center;line-height:1.25;color:#7a6189}
+#lf-frete .lf-lb strong{display:block;color:#3d2352;font-size:1.2rem}
+#lf-frete .lf-lb.ok strong{color:#5b2c83}
+#lf-frete .lf-lb.last{transform:translateX(-85%)}
+@media (max-width:600px){#lf-frete .lf-msg{font-size:1.35rem}#lf-frete .lf-lb{font-size:1rem}#lf-frete .lf-lb strong{font-size:1.05rem}}
+</style>
+<div id="lf-frete"><div class="lf-card">
+  <div class="lf-top">
+    <div class="lf-ico"><svg viewBox="0 0 24 24"><path d="M2 5h12v9H2zM14 8h4.2l3.3 3.6V14H14zM6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm12 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></div>
+    <div class="lf-msg" id="lf-frete-msg"></div>
+  </div>
+  <div class="lf-track" id="lf-frete-track"><div class="lf-fill" id="lf-frete-bar"></div></div>
+</div></div>
+<script>
+(function(){
+  var F=[[199,'SP Capital'],[249,'Sul e Sudeste'],[349,'Centro-Oeste']], MAX=349;
+  var tr=document.getElementById('lf-frete-track');
+  F.forEach(function(f,i){var p=f[0]/MAX*100;
+    tr.insertAdjacentHTML('beforeend','<div class="lf-mk" style="left:'+p+'%"></div><div class="lf-lb'+(i==F.length-1?' last':'')+'" style="left:'+p+'%"><strong>'+f[1]+'</strong>R$ '+f[0]+'</div>');});
+  function brl(v){return 'R$ '+v.toFixed(2).replace('.',',');}
+  function pinta(total){
+    var box=document.getElementById('lf-frete'); if(!box) return;
+    if(total<=0){box.style.display='none';return;} box.style.display='';
+    var alvo=null,ganhou=[];
+    F.forEach(function(f){ if(total>=f[0]) ganhou.push(f[1]); else if(!alvo) alvo=f; });
+    var t;
+    if(!ganhou.length) t='Faltam <b>'+brl(alvo[0]-total)+'</b> para você ganhar <b>frete grátis</b> em SP Capital.';
+    else if(alvo) t='Frete grátis garantido para <b>'+ganhou.join(' e ')+'</b>! Faltam <b>'+brl(alvo[0]-total)+'</b> para liberar também <b>'+alvo[1]+'</b>.';
+    else t='Parabéns! Seu pedido tem <b>frete grátis</b> para SP Capital, Sul, Sudeste e Centro-Oeste.';
+    document.getElementById('lf-frete-msg').innerHTML=t;
+    document.getElementById('lf-frete-bar').style.width=Math.min(100,total/MAX*100)+'%';
+    var mk=tr.querySelectorAll('.lf-mk'),lb=tr.querySelectorAll('.lf-lb');
+    F.forEach(function(f,i){var ok=total>=f[0]; mk[i].classList.toggle('ok',ok); lb[i].classList.toggle('ok',ok);});
+  }
+  function atualiza(){fetch('/cart.js',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(c){pinta(c.total_price/100);}).catch(function(){});}
+  pinta({{ cart.total_price | divided_by: 100.0 }});
+  if(typeof subscribe==='function'&&typeof PUB_SUB_EVENTS!=='undefined'){subscribe(PUB_SUB_EVENTS.cartUpdate,function(){setTimeout(atualiza,300);});}
+  document.addEventListener('change',function(e){if(e.target&&e.target.closest&&e.target.closest('cart-items, form[action*="/cart"]'))setTimeout(atualiza,1200);});
+  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('cart-remove-button, .quantity__button'))setTimeout(atualiza,1200);});
+})();
+</script>

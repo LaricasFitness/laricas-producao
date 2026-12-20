@@ -1,0 +1,125 @@
+<style>
+.mc{--r:#4a2466;--r2:#5b2c83;--l:#f3ecf8;--l2:#e6d8f1;--cr:#fbf7f2;--c:#6f6378;--v:#2f7d4f;color:#2d1d38;font-size:15px;padding-bottom:150px}
+.mc *{box-sizing:border-box}
+.mc .w{max-width:1100px;margin:0 auto;padding:0 14px}
+.mc .hd{background:linear-gradient(160deg,var(--cr),var(--l));padding:18px 0 14px;text-align:center}
+.mc h1{font-size:27px;margin:0 0 6px;color:var(--r)}
+.mc .hd p{margin:0 auto;color:var(--c);font-size:14px;max-width:520px;line-height:1.45}
+.mc .steps{display:flex;justify-content:center;gap:14px;margin-top:12px;font-size:12px;color:var(--c)}
+.mc .steps b{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:50%;background:var(--r2);color:#fff;font-size:11px;margin-right:4px}
+.mc .chips{position:sticky;top:0;z-index:4;background:#fff;display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-bottom:1px solid #eee;scrollbar-width:none}
+.mc .chips::-webkit-scrollbar{display:none}
+.mc .chip{flex:0 0 auto;border:1.5px solid var(--l2);background:#fff;border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--r);cursor:pointer;font-family:inherit}
+.mc .chip.on{background:var(--r2);border-color:var(--r2);color:#fff}
+.mc .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:12px}
+.mc .cd{background:#fff;border:1.5px solid #eee;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .2s}
+.mc .cd.sel{border-color:var(--r2);box-shadow:0 4px 12px rgba(91,44,131,.15)}
+.mc .ph{position:relative;aspect-ratio:1/1;background:var(--cr)}
+.mc .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.mc .qb{position:absolute;top:8px;right:8px;background:var(--r2);color:#fff;font-weight:700;font-size:13px;border-radius:99px;min-width:26px;height:26px;line-height:26px;text-align:center;padding:0 7px;display:none!important}
+.mc .cd.sel .qb{display:block!important}
+.mc .in{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.mc .nm{font-size:13px;line-height:1.3;font-weight:600;min-height:34px}
+.mc .pr{font-weight:700;color:var(--r);font-size:15px}.mc .pr s{color:#aaa;font-weight:400;font-size:12px;margin-left:4px}
+.mc .st{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--l2);border-radius:10px;overflow:hidden}
+.mc .st button{width:42px;height:38px;border:0;background:var(--l);color:var(--r2);font-size:20px;font-weight:700;cursor:pointer;font-family:inherit}
+.mc .st span{font-weight:700;font-size:15px}
+.mc .add1{margin-top:auto;height:40px;border:0;border-radius:10px;background:var(--r2);color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+.mc .cd.sel .add1,.mc .cd:not(.sel) .st{display:none!important}
+.mc .bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid #eee;box-shadow:0 -6px 20px rgba(0,0,0,.08);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.mc .bar .w{padding:0}
+.mc .l1{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.mc .l1 b{font-size:17px;color:var(--r)}
+.mc .msg{font-size:12.5px;margin:4px 0 6px;color:var(--c)}.mc .msg b{color:var(--r2)}
+.mc .tk{height:7px;background:var(--l2);border-radius:99px;overflow:hidden;margin-bottom:8px}
+.mc .tk i{display:block!important;height:100%;width:0;background:linear-gradient(90deg,#9b6cc6,#5b2c83);border-radius:99px;transition:width .4s}
+.mc .go{width:100%;height:50px;border:0;border-radius:12px;background:var(--r2);color:#fff;font-weight:700;font-size:16px;cursor:pointer;font-family:inherit}
+.mc .go:disabled{background:#cbbfd5}
+.mc .tip{font-size:11.5px;color:var(--v);text-align:center;margin-top:5px}
+@media(min-width:750px){.mc h1{font-size:36px}.mc .grid{grid-template-columns:repeat(4,1fr);gap:16px}.mc .bar .w{max-width:640px}.mc .chips{justify-content:center}}
+</style>
+
+<div class="mc" id="mc">
+  <div class="hd"><div class="w">
+    <h1>Monte sua caixa</h1>
+    <p>Escolha seus doces favoritos, sem adição de açúcares e com whey. O total já mostra os descontos por quantidade.</p>
+    <div class="steps"><span><b>1</b>Escolha</span><span><b>2</b>Ajuste as quantidades</span><span><b>3</b>Finalize</span></div>
+  </div></div>
+
+  <div class="chips" id="mcChips">
+    <button class="chip on" data-f="todos">Todos</button>
+    <button class="chip" data-f="chocotone">Chocotones</button>
+    <button class="chip" data-f="paodemel">Pães de mel</button>
+    <button class="chip" data-f="colher">De colher</button>
+    <button class="chip" data-f="outros">Outros</button>
+  </div>
+
+  <div class="w"><div class="grid" id="mcGrid">
+  {%- paginate collection.products by 100 -%}
+  {%- for p in collection.products -%}
+    {%- if p.available and p.price <= 3000 -%}
+      {%- assign t = p.title | downcase -%}
+      {%- assign cat = 'outros' -%}
+      {%- if t contains 'chocotone' -%}{%- assign cat = 'chocotone' -%}
+      {%- elsif t contains 'pão de mel' or t contains 'pao de mel' -%}{%- assign cat = 'paodemel' -%}
+      {%- elsif t contains 'colher' or t contains 'creme' or t contains 'cookies' or t contains 'doce de leite com whey' -%}{%- assign cat = 'colher' -%}
+      {%- endif -%}
+      <div class="cd" data-cat="{{ cat }}" data-v="{{ p.selected_or_first_available_variant.id }}" data-p="{{ p.price }}">
+        <div class="ph"><img src="{{ p.featured_image | image_url: width: 500 }}" alt="{{ p.title | escape }}" loading="lazy" width="500" height="500"><span class="qb">0</span></div>
+        <div class="in">
+          {%- assign parts = p.title | replace: ' – ', ' - ' | replace: ' | ', ' - ' | split: ' - ' -%}{%- assign nm = parts[0] -%}{%- if nm contains 'Sem Adição' and parts[1] -%}{%- assign nm = nm | remove: ' Sem Adição de Açúcares' | remove: ' Sem Adição de Açúcar' | append: ' ' | append: parts[1] -%}{%- endif -%}
+<div class="nm">{{ nm }}</div>
+          <div class="pr">{{ p.price | money }}{% if p.compare_at_price > p.price %}<s>{{ p.compare_at_price | money }}</s>{% endif %}</div>
+          <button class="add1" type="button">Adicionar</button>
+          <div class="st"><button type="button" class="mi" aria-label="Menos">−</button><span class="q">0</span><button type="button" class="pl" aria-label="Mais">+</button></div>
+        </div>
+      </div>
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endpaginate -%}
+  </div></div>
+
+  <div class="bar"><div class="w">
+    <div class="l1"><span id="mcItens">Sua caixa está vazia</span><b id="mcTot">R$ 0,00</b></div>
+    <div class="msg" id="mcMsg">Escolha pelo menos 1 doce para começar.</div>
+    <div class="tk"><i id="mcTk"></i></div>
+    <button class="go" id="mcGo" type="button" disabled>Ver carrinho e finalizar</button>
+    <div class="tip">Total do carrinho já com os descontos por quantidade.</div>
+  </div></div>
+</div>
+
+<script>
+(function(){
+var root=document.getElementById('mc'); if(!root) return;
+var cards=[].slice.call(root.querySelectorAll('.cd')), q={}, pend={}, tot=0, timer=null, busy=false;
+var F=[[199,'SP Capital'],[249,'Sul e Sudeste'],[349,'Centro-Oeste']];
+function brl(v){return 'R$ '+v.toFixed(2).replace('.',',');}
+function render(){
+var n=0; cards.forEach(function(cd){var k=q[cd.dataset.v]||0;n+=k;cd.classList.toggle('sel',k>0);cd.querySelector('.q').textContent=k;cd.querySelector('.qb').textContent=k;});
+document.getElementById('mcItens').textContent=n?('Sua caixa · '+n+(n>1?' doces':' doce')):'Sua caixa está vazia';
+document.getElementById('mcTot').textContent=busy?'calculando…':brl(tot);
+var alvo=null,ok=[]; F.forEach(function(f){if(tot>=f[0])ok.push(f[1]);else if(!alvo)alvo=f;});
+var m;
+if(!tot) m='Escolha pelo menos 1 doce para começar.';
+else if(busy) m='Atualizando o carrinho…';
+else if(!ok.length) m='Faltam <b>'+brl(alvo[0]-tot)+'</b> para <b>frete grátis em SP Capital</b>.';
+else if(alvo) m='✓ Frete grátis para <b>'+ok.join(' e ')+'</b>. Faltam <b>'+brl(alvo[0]-tot)+'</b> para '+alvo[1]+'.';
+else m='✓ <b>Frete grátis</b> para SP, Sul, Sudeste e Centro-Oeste!';
+document.getElementById('mcMsg').innerHTML=m;
+document.getElementById('mcTk').style.width=Math.min(100,tot/(alvo?alvo[0]:349)*100)+'%';
+document.getElementById('mcGo').disabled=busy||!tot;
+}
+function sync(){var u=pend;pend={};fetch('/cart/update.js',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({updates:u})}).then(function(r){return r.json();}).then(function(c){tot=c.total_price/100;busy=false;render();document.querySelectorAll('.cart-count-bubble span[aria-hidden]').forEach(function(e){e.textContent=c.item_count;});}).catch(function(){busy=false;render();});}
+function set(v,k){q[v]=k;pend[v]=k;busy=true;render();clearTimeout(timer);timer=setTimeout(sync,400);}
+fetch('/cart.js').then(function(r){return r.json();}).then(function(c){tot=c.total_price/100;c.items.forEach(function(i){q[i.variant_id]=(q[i.variant_id]||0)+i.quantity;});render();});
+cards.forEach(function(cd){var v=cd.dataset.v;
+cd.querySelector('.add1').onclick=function(){set(v,1);};
+cd.querySelector('.pl').onclick=function(){set(v,(q[v]||0)+1);};
+cd.querySelector('.mi').onclick=function(){set(v,Math.max(0,(q[v]||0)-1));};});
+[].slice.call(root.querySelectorAll('.chip')).forEach(function(ch){ch.onclick=function(){
+root.querySelectorAll('.chip').forEach(function(x){x.classList.remove('on')});ch.classList.add('on');
+cards.forEach(function(cd){cd.style.display=(ch.dataset.f==='todos'||cd.dataset.cat===ch.dataset.f)?'':'none';});};});
+document.getElementById('mcGo').onclick=function(){window.location.href='/cart';};
+render();
+})();
+</script>

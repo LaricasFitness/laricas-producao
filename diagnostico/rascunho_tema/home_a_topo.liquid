@@ -1,0 +1,66 @@
+<style>
+.lfh{--r:#4a2466;--r2:#5b2c83;--l:#f3ecf8;--l2:#e6d8f1;--cr:#fbf7f2;--c:#6f6378;color:#2d1d38;font-size:15px}
+.lfh *{box-sizing:border-box}.lfh a{text-decoration:none;color:inherit}
+.lfh .w{max-width:1160px;margin:0 auto;padding:0 16px}
+.lfh-hero{background:linear-gradient(160deg,var(--cr),var(--l))}
+.lfh-hero .w{display:grid;gap:18px;padding-top:16px;padding-bottom:22px}
+.lfh-hero .im{border-radius:18px;overflow:hidden;aspect-ratio:4/3;background:#fff}
+.lfh-hero .im img{width:100%;height:100%;object-fit:cover;display:block}
+.lfh .selo{display:inline-block;background:#fff;border:1px solid var(--l2);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--r2)}
+.lfh h1{font-size:29px;line-height:1.12;margin:10px 0 8px;color:var(--r)}
+.lfh-hero p{margin:0 0 16px;color:var(--c);line-height:1.45}
+.lfh .bts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lfh .bt{display:block;text-align:center;border-radius:12px;padding:14px 8px;font-weight:700;font-size:15px}
+.lfh .bt.p{background:var(--r2);color:#fff!important;box-shadow:0 6px 14px rgba(91,44,131,.28)}
+.lfh .bt.s{background:#fff;color:var(--r2)!important;border:2px solid var(--r2)}
+.lfh .prz{margin-top:12px;background:#fff6e5;border:1px dashed #e7b35a;border-radius:10px;padding:8px 10px;font-size:13px;color:#7a4b00}
+.lfh-tr{display:flex;gap:10px;overflow-x:auto;padding:14px 16px;scrollbar-width:none;border-bottom:1px solid #eee}
+.lfh-tr::-webkit-scrollbar{display:none}
+.lfh-tr div{flex:0 0 auto;display:flex;gap:8px;align-items:center;background:var(--l);border-radius:99px;padding:8px 13px;font-size:13px;font-weight:600;white-space:nowrap}
+.lfh-sec{padding:30px 0}
+.lfh .tt{text-align:center;margin-bottom:16px}
+.lfh .tt small{color:var(--r2);font-weight:700;letter-spacing:2px;font-size:11px}
+.lfh .tt h2{font-size:24px;margin:6px 0 4px;color:var(--r)}
+.lfh .tt p{color:var(--c);margin:0;font-size:14px}
+.lfh .duo{display:grid;gap:12px}
+.lfh .big{position:relative;display:flex;align-items:flex-end;border-radius:18px;overflow:hidden;min-height:230px;color:#fff}
+.lfh .big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lfh .big:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(40,15,55,.88))}
+.lfh .big .c{position:relative;z-index:2;padding:16px}
+.lfh .big h3{font-size:22px;margin:0 0 4px;color:#fff}
+.lfh .big p{margin:0 0 10px;font-size:14px;opacity:.92}
+.lfh .big span{display:inline-block;background:#fff;color:var(--r2);border-radius:9px;padding:9px 14px;font-weight:700;font-size:13px}
+@media(min-width:750px){
+ .lfh-hero .w{grid-template-columns:1.05fr 1fr;align-items:center;padding-top:40px;padding-bottom:40px;gap:32px}
+ .lfh-hero .im{order:2;aspect-ratio:1/1}
+ .lfh h1{font-size:44px}.lfh .bts{display:flex}.lfh .bt{padding:15px 26px}
+ .lfh-tr{justify-content:center}
+ .lfh .duo{grid-template-columns:1fr 1fr;gap:18px}.lfh .big{min-height:330px}
+ .lfh .tt h2{font-size:32px}.lfh-sec{padding:50px 0}
+}
+</style>
+{%- assign lata = all_products['lata-com-mini-chocotones-sem-adicao-de-acucares-com-whey-protein'] -%}
+{%- assign lata2 = all_products['lata-com-mini-paes-de-mel-de-doce-de-leite-sem-adicao-de-acucares-com-whey-protein'] -%}
+{%- assign combo = all_products['black-friday-combo-1'] -%}
+<div class="lfh">
+  <div class="lfh-hero"><div class="w">
+    <div class="im">{% if lata.featured_image %}<img src="{{ lata.featured_image | image_url: width: 900 }}" alt="{{ lata.title | escape }}" width="900" height="900" fetchpriority="high">{% endif %}</div>
+    <div>
+      <span class="selo">★ 4,9 · mais de 399 avaliações</span>
+      <h1>Doce de verdade, sem adição de açúcar e com whey</h1>
+      <p>Chocotones, pães de mel e barras recheadas para presentear — ou para a sua larica de todo dia.</p>
+      <div class="bts"><a class="bt p" href="/collections/kits-laricas">🎁 Presentear</a><a class="bt s" href="/collections/doces-proteicos-sem-acucar?view=monte-sua-caixa">Montar caixa</a></div>
+      <div class="prz">🎄 Peça até <b>21/12</b> para receber antes do Natal.</div>
+    </div>
+  </div></div>
+  <div class="lfh-tr">
+    <div>🚫 Sem adição de açúcares</div><div>💪 Com whey protein</div><div>🚚 Frete grátis SP a partir de R$ 199</div><div>⚡ Entrega em 1 dia em SP</div>
+  </div>
+  <div class="lfh-sec"><div class="w">
+    <div class="tt"><small>PARA PRESENTEAR</small><h2>Presentes que ninguém esquece</h2><p>Latas e combos prontos para presente.</p></div>
+    <div class="duo">
+      <a class="big" href="/collections/lancamentos-sem-adicao-de-acucares-e-com-whey-protein-para-voce-viver-uma-vida-mais-equilibrada">{% if lata2.featured_image %}<img src="{{ lata2.featured_image | image_url: width: 800 }}" alt="" loading="lazy">{% endif %}<div class="c"><h3>Latas Laricas</h3><p>Mini chocotones, mini pães de mel ou bolinho de cenoura · a partir de R$ 109,90</p><span>Ver latas</span></div></a>
+      <a class="big" href="/collections/kits-laricas">{% if combo.featured_image %}<img src="{{ combo.featured_image | image_url: width: 800 }}" alt="" loading="lazy">{% endif %}<div class="c"><h3>Combos para presentear</h3><p>Seleções prontas dos nossos campeões · de R$ 119,90 a R$ 269,90</p><span>Ver combos</span></div></a>
+    </div>
+  </div></div>
+</div>

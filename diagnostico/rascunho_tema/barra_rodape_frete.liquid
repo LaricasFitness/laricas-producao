@@ -1,0 +1,38 @@
+<style>
+#lfm{position:fixed;left:0;right:0;bottom:0;z-index:40;background:linear-gradient(90deg,#4a2466,#6b3596);color:#fff;padding:10px 14px calc(10px + env(safe-area-inset-bottom));font-size:14px;line-height:1.35;box-shadow:0 -6px 20px rgba(74,36,102,.35);display:none!important}
+#lfm.on{display:block!important;animation:lfmUp .45s ease}
+@keyframes lfmUp{from{transform:translateY(100%)}to{transform:none}}
+#lfm.pulse .r{animation:lfmP .6s ease}
+@keyframes lfmP{50%{transform:scale(1.03)}}
+#lfm .r{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+#lfm .ic{font-size:20px}
+#lfm .t{flex:1;font-weight:500}#lfm .t b{color:#ffd54a}
+#lfm a{background:#fff;color:#4a2466;font-weight:700;text-decoration:none;white-space:nowrap;border-radius:99px;padding:7px 12px;font-size:13px}
+#lfm .k{max-width:720px;margin:8px auto 0;height:6px;background:rgba(255,255,255,.25);border-radius:99px;overflow:hidden}
+#lfm .k i{display:block!important;height:100%;width:0;background:linear-gradient(90deg,#ffe48a,#ffc93c);border-radius:99px;transition:width .5s}
+@media(min-width:750px){#lfm{font-size:16px;padding:12px 20px}#lfm .ic{font-size:24px}#lfm a{font-size:14px;padding:8px 16px}}
+</style>
+<div id="lfm"><div class="r"><span class="ic">🚚</span><span class="t" id="lfmT">&nbsp;</span><a href="/cart">Ver carrinho ›</a></div><div class="k"><i id="lfmK"></i></div></div>
+<script>
+(function(){
+var el=document.getElementById('lfm');if(!el||location.pathname.indexOf('/cart')===0)return;
+var F=[[199,'SP Capital'],[249,'Sul/Sudeste'],[349,'Centro-Oeste']];
+function brl(v){return 'R$ '+v.toFixed(2).replace('.',',');}
+function off(){el.classList.remove('on');document.body.style.paddingBottom='';}
+function render(c){
+if(document.getElementById('mc')||!c||!c.item_count)return off();
+var t=c.total_price/100,ok=[],a=null;F.forEach(function(f){if(t>=f[0])ok.push(f[1]);else if(!a)a=f;});
+var m=!ok.length?'Faltam <b>'+brl(a[0]-t)+'</b> para <b>frete grátis</b> em SP Capital'
+:a?'✓ Grátis em <b>'+ok.join(', ')+'</b> · +<b>'+brl(a[0]-t)+'</b> libera '+a[1]
+:'✓ <b>Frete grátis</b> para SP Capital, Sul, Sudeste e Centro-Oeste';
+var T=document.getElementById('lfmT');if(T.innerHTML!==m&&el.classList.contains('on')){el.classList.remove('pulse');void el.offsetWidth;el.classList.add('pulse');}T.innerHTML=m;
+document.getElementById('lfmK').style.width=Math.min(100,t/(a?a[0]:349)*100)+'%';
+el.classList.add('on');document.body.style.paddingBottom=el.offsetHeight+'px';
+}
+function load(){fetch('/cart.js',{credentials:'same-origin'}).then(function(r){return r.json();}).then(render).catch(function(){});}
+var RE=/\/cart\/(add|change|update|clear)/;
+var of=window.fetch;window.fetch=function(i){var u=(i&&i.url)||String(i),p=of.apply(this,arguments);if(RE.test(u))p.then(function(){setTimeout(load,300);});return p;};
+var oo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){if(RE.test(String(u)))this.addEventListener('load',function(){setTimeout(load,300);});return oo.apply(this,arguments);};
+load();
+})();
+</script>
