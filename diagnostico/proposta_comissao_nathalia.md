@@ -3,7 +3,7 @@
 Nath, a partir de janeiro a revenda passa a ser sua: os pontos de venda (academias, empórios, conveniências como o HTC, Ironberg), as parcerias (como a Let's Poke) e as clínicas, as atuais e as novas. Você continua como head de marketing, com o mesmo fixo, e passa a ter um variável sobre a revenda.
 
 ## Por que
-A revenda é onde a Laricas mais pode crescer em 2027. Hoje ela vende cerca de R$ 14 mil por mês, contando as clínicas,, e a meta é chegar a R$ 40 mil por mês em dezembro. Metade dos clientes que pararam de comprar em 2026 parou porque ninguém voltou a falar com eles, e não por causa do produto.
+A revenda é onde a Laricas mais pode crescer em 2027. Hoje ela vende cerca de R$ 14 mil por mês, contando as clínicas, e a meta é chegar a R$ 42 mil por mês em dezembro. Metade dos clientes que pararam de comprar em 2026 parou porque ninguém voltou a falar com eles, e não por causa do produto.
 
 ## O que fica com você
 - **Carteira atual:** falar com cada cliente pelo menos a cada 15 dias, tirar o pedido de reposição e passar para a produção.
