@@ -949,3 +949,12 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - **Lançamento do pão de mel 60g em abr** (já existe na BV como isca de entrada; entra nas outras lojas com a embalagem nova).
 - **Lançamento do bolo de pote em mai** (começo da baixa, quando o delivery mais precisa).
 - Premissas mantidas: embalagens novas R$ 20 mil (fev–mar).
+
+### 1º tri — 3 metas por mês (proposta, 20/12/2026)
+| Mês | Meta 1 | Meta 2 | Meta 3 |
+|---|---|---|---|
+| Jan | Sabores da Páscoa definidos + 2 sabores novos testados e aprovados (até 23/01, para fechar embalagem e chocolate) | Rebranding: identidade e embalagens aprovadas e pedidas | Revenda ≥ R$ 15 mil (rotina de 15 dias da Nathalia rodando; Ironberg BF semanal) |
+| Fev | Páscoa: pré-venda no ar e ≥ 375 ovos vendidos (15% da meta) | Rebranding: site e materiais prontos para o lançamento | Revenda ≥ R$ 18 mil |
+| Mar | 2.500 ovos, ≥ 90% até 28/03 | Rebranding lançado (concluído) | Revenda ≥ R$ 20 mil |
+- Acompanhar todo mês, fora das 3 metas: saldo de caixa (jan ≥ 190, fev ≥ 170, mar ≥ 290 mil).
+- Em jan, sem carga na cozinha: ficha, custo e embalagem do pão de mel 60g e do bolo de pote.
