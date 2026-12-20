@@ -965,3 +965,9 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - **Base da carteira sobe para R$ 14 mil/mês**: 12 mil (pontos de venda + parcerias) + ~2,3 mil das clínicas (out–nov: O3 ~1,2 mil, Evollution ~0,7 mil fora o contrato de set, Weisshaupt ~0,4 mil). Sem subir a base, ela receberia 5% sobre o que as clínicas já compram.
 - Metas de revenda com as clínicas dentro: **mar R$ 22 mil, jun R$ 32 mil, dez R$ 42 mil** (as mesmas metas de crescimento, +2 mil das clínicas).
 - Texto para a Nathalia: diagnostico/proposta_comissao_nathalia.md.
+
+### Marketing da Páscoa (checagem, 20/12/2026)
+- 2026 (caixa, Meta/Google + influenciadores): jan 11,0 · fev 8,8 · mar 7,4 · abr 26,5 mil (abr = fatura do cartão de março + influenciadores). Mês normal (jul–dez): ~6 mil. **Extra da Páscoa 2026: ~R$ 30 mil ≈ R$ 16 por ovo vendido** (12% do preço).
+- No plano 2027 já entravam: conteúdo 4 mil/mês (12 mil em jan–mar) + lançamento do rebranding (~9 mil em mar–abr) ≈ 21 mil. A conta da margem da Páscoa (153 mil) não descontava mídia.
+- Para 2.500 ovos ao mesmo custo por ovo: ~R$ 40 mil → **faltam ~R$ 20 mil de mídia** (fev–mar, pagos em mar–abr).
+- Efeito: 1º semestre de +45 para ~+25 mil; ano de ~+25 para ~+5 mil. Caixa no fim de mar ~270 mil (antes 290) e no fim de jun ~245 mil (antes 265). Pendente: Lucas definir a verba.
