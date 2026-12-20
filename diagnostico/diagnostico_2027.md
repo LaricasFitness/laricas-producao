@@ -902,3 +902,28 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - **Ano:** (1) caixa em 31/12 ≥ saldo de 1º/jan; (2) revenda de ~R$ 12 mil para **R$ 40 mil/mês em dez**; (3) delivery com todas as lojas ≥ 22% e 4 lojas.
 - **1º tri:** 2.700 ovos (≥ 90% antes do domingo); saldo ≥ R$ 320 mil no fim de mar; revenda ≥ R$ 20 mil/mês em mar; 99/Keeta igual ao iFood; BV ≥ 22%.
 - **2º tri:** saldo ≥ R$ 300 mil no fim de jun; revenda ≥ R$ 30 mil/mês em jun; mai e jun no máximo −10 mil cada; decisão BK/ZN/Maringá em abr; Tatuapé contratado para ago.
+
+### Páscoa e caixa — versão aprovada para trabalhar (20/12/2026)
+- **Páscoa 2027: 2.500 ovos vendidos** (2026: 1.859), mesmo preço (~R$ 128) → ~R$ 320 mil.
+- Custo do ovo: 2026 ~R$ 30/ovo (embalagem + blister ~12, chocolate ~13, recheios ~5) = ~23% do preço. 2027: embalagem 10–15% mais barata, insumos mais caros → **CMV −5%** (~R$ 28,50).
+- Conta: 320 mil − custos de venda ~25% (80 mil) − materiais de ~2.600 ovos produzidos (~75 mil) − freelas (~12 mil) = **~R$ 153 mil de margem** (2026 pela mesma conta: ~R$ 100 mil).
+- **Embalagens novas dos outros produtos (rebranding) no 1º tri:** valor a confirmar; premissa R$ 20 mil (fev–mar).
+- Revenda: a meta de R$ 40 mil/mês em dez **inclui a carteira atual** (12 mil atuais + 28 mil novos: Ironberg ~13, HTC +9, contas e clínicas novas +6).
+
+| R$ mil | Jan | Fev | Mar | Abr | Mai | Jun |
+|---|---|---|---|---|---|---|
+| Queima base | −15 | −15 | −12 | −12 | −18 | −18 |
+| Páscoa (vendas − custos − compras − freelas) | −11 | +8 | +151 | +6 | — | — |
+| Embalagens novas (rebranding, premissa) | — | −10 | −10 | — | — | — |
+| Custos novos | −6,3 | −6,3 | −6,3 | −4,3 | −4,3 | −4,3 |
+| Frentes novas | +4,2 | +6,4 | +7,7 | +12,3 | +13,1 | +13,8 |
+| Comissão Nathalia | −0,5 | −0,5 | −0,5 | −1,0 | −1,1 | −1,1 |
+| Investimentos | — | −2 | −7 | −6 | −5 | — |
+| **Resultado** | **−29** | **−19** | **+123** | **−5** | **−15** | **−10** |
+| **Saldo (início ≈ 222)** | **193** | **174** | **297** | **292** | **277** | **267** |
+- 1º semestre: **~+45 mil**. 2º semestre (estimativa): jul–out ~−7,5 mil/mês, nov–dez ~+10 mil → **~−20 mil**. **Ano: ~+25 mil.**
+
+### Metas (versão de trabalho)
+- **Ano:** (1) **gerar caixa: saldo em 31/12/27 ≥ saldo de 1º/1 + R$ 25 mil**; (2) revenda **R$ 40 mil/mês em dez** (com a carteira atual); (3) delivery: todas as lojas ≥ 22% e 4 lojas.
+- **1º tri:** 2.500 ovos (≥ 90% antes do domingo); saldo ≥ R$ 290 mil no fim de mar; revenda ≥ R$ 20 mil em mar; 99/Keeta igual ao iFood; BV ≥ 22%; embalagens novas prontas.
+- **2º tri:** saldo ≥ R$ 265 mil no fim de jun; revenda ≥ R$ 30 mil em jun; mai e jun no máximo −10 mil cada; decisão BK/ZN/Maringá em abr; Tatuapé contratado para ago.
