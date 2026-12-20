@@ -958,3 +958,10 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 | Mar | 2.500 ovos, ≥ 90% até 28/03 | Rebranding lançado (concluído) | Revenda ≥ R$ 20 mil |
 - Acompanhar todo mês, fora das 3 metas: saldo de caixa (jan ≥ 190, fev ≥ 170, mar ≥ 290 mil).
 - Em jan, sem carga na cozinha: ficha, custo e embalagem do pão de mel 60g e do bolo de pote.
+
+### Comissão da Nathalia — final (20/12/2026)
+- Regras aprovadas: conta nova vira carteira depois de 12 meses; comissão sobre o recebido; base revista em jan/2028.
+- **Clínicas (atuais e novas) passam para a Nathalia.** Só os licenciados ES ficam com o Lucas.
+- **Base da carteira sobe para R$ 14 mil/mês**: 12 mil (pontos de venda + parcerias) + ~2,3 mil das clínicas (out–nov: O3 ~1,2 mil, Evollution ~0,7 mil fora o contrato de set, Weisshaupt ~0,4 mil). Sem subir a base, ela receberia 5% sobre o que as clínicas já compram.
+- Metas de revenda com as clínicas dentro: **mar R$ 22 mil, jun R$ 32 mil, dez R$ 42 mil** (as mesmas metas de crescimento, +2 mil das clínicas).
+- Texto para a Nathalia: diagnostico/proposta_comissao_nathalia.md.
