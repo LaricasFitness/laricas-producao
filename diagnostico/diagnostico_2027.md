@@ -971,3 +971,63 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - No plano 2027 já entravam: conteúdo 4 mil/mês (12 mil em jan–mar) + lançamento do rebranding (~9 mil em mar–abr) ≈ 21 mil. A conta da margem da Páscoa (153 mil) não descontava mídia.
 - Para 2.500 ovos ao mesmo custo por ovo: ~R$ 40 mil → **faltam ~R$ 20 mil de mídia** (fev–mar, pagos em mar–abr).
 - Efeito: 1º semestre de +45 para ~+25 mil; ano de ~+25 para ~+5 mil. Caixa no fim de mar ~270 mil (antes 290) e no fim de jun ~245 mil (antes 265). Pendente: Lucas definir a verba.
+
+---
+
+## Como atingir — 1º trimestre (rascunho, 20/12/2026)
+Calendário: Carnaval 06–09/02/2027 · **lançamento da Páscoa + rebranding na quinta 11/02** · Páscoa 28/03 (6,5 semanas de venda; em 2026 foram ~5,5).
+
+### Meta 1 — 2.500 ovos (≥ 90% até 28/03)
+Base 2026: 1.859 vendidos (Shopify 1.550 = 83%, R$ 210 mil; revenda 147; venda direta 128; iFood BV 32). As 2 últimas semanas fizeram 72%. Esgotaram cedo: Avelã Crunch, Pistache ao Leite, Pão de Mel, Brigadeiro 500g. Sobraram: Cookies e Pistache Branco (casca branca).
+| Canal | 2026 | Meta 2027 | Como |
+|---|---|---|---|
+| Site | 1.550 | 1.900 (+23%) | lançamento com o rebranding; pré-venda desde 11/02; home de presentes; barra de frete grátis; mídia por etapa |
+| Revenda + corporativo | 147 | 400 | Nathalia oferece Páscoa a toda a carteira, clínicas (presente para pacientes), Ironberg, HTC e empresas (presente corporativo) até 28/02 |
+| Venda direta | 128 | 120 | igual 2026 |
+| Delivery (BV, BK, ZN) | 32 | 80 | ovos no cardápio das 3 lojas desde 01/03 (em 2026 só a BV, na última semana) |
+| **Total** | **1.859** | **2.500** | |
+
+Ações e responsáveis:
+| Quando | Ação | Quem |
+|---|---|---|
+| até 23/01 | Sabores fechados: 9 da base (sem Cookies, Pistache Branco e Avelã Trufado) + 2 novos testados (frutado e paçoca/amendoim, de preferência com crocante); só casca preta | Lucas + Teciane |
+| até 30/01 | Plano de produção por SKU (mais Crunch e Pistache ao Leite; 500g só nos sabores seguros), meta ~2.600 produzidos | Virginia |
+| até 06/02 | Fotos dos ovos com a identidade nova; página da Páscoa no site; textos | Nathalia + Giselle + DUAS |
+| 11/02 | Lançamento (pré-venda) com o rebranding | Nathalia |
+| semanal | Placar de vendas × meta por semana e estoque por SKU (repor o que vende rápido antes de esgotar) | Lucas + Virginia |
+| a partir de 09/03 | Freelas (produção e expedição) para as 3 últimas semanas | Virginia |
+| até 20/03 | Data-limite de envio para fora de SP divulgada (Sedex/J&T) | Gabriel |
+| 29/03 em diante | Sobras ≤ 10% da produção, vendidas com desconto até 10/04 | Nathalia |
+
+Placar acumulado (meta): 28/02 ≥ 375 (15%) · 14/03 ≥ 700 · 21/03 ≥ 1.500 · 28/03 ≥ 2.300 · até 10/04: 2.500.
+
+### Meta 2 — Rebranding concluído (lançado em 11/02)
+| Quando | Ação | Quem |
+|---|---|---|
+| até 15/01 | Identidade final aprovada (nome, logo, cores, tom) | Vivi + Lucas + Nathalia |
+| até 20/01 | Registro de marca encaminhado (INPI) | Bruno Arminio |
+| até 23/01 | Embalagens novas dos outros produtos aprovadas e pedidas (R$ 20 mil; chegam em mar) | Nathalia + DUAS |
+| até 06/02 | Site com a identidade nova (home de presentes + monte sua caixa, já rascunhados), Instagram e lojas do iFood/99/Keeta prontos para virar | Nathalia + DUAS (+ Claude no tema da Shopify) |
+| até 06/02 | Conteúdo de lançamento gravado | Giselle |
+| 11/02 | Virada: site, redes, delivery e aviso para os clientes de revenda | Nathalia |
+| mar | Embalagens novas chegando; troca nos outros produtos (pão de mel 60g já sai com a nova em abr) | Virginia |
+
+### Meta 3 — Revenda ≥ R$ 22 mil/mês em março (hoje ~14 mil)
+| Quando | Ação | Quem |
+|---|---|---|
+| 05/01 | Tabela de revenda com preço mínimo enviada aos clientes | Lucas + Nathalia |
+| jan | Lista de clientes com dias desde a última compra (alerta no sistema) | Claude (sistema) |
+| jan em diante | Contato com cada cliente a cada 15 dias; reposição tirada pela Nathalia | Nathalia |
+| jan | Ironberg Barra Funda com pedido semanal (~R$ 1,5 mil) | Nathalia |
+| jan–mar | HTC/BV Esportes: de 3 para 6 unidades com Laricas | Nathalia |
+| jan–fev | Reativar clientes parados (HTC direto, Rodrigo Bertola, Criadores, Silo 446, Legado, A Quentinha, Empório Oscar Freire, Crossfit Mairiporã): meta 4 reativados | Nathalia |
+| mar | Proposta para Ironberg Alphaville e São Caetano (começar em abr) | Nathalia + Lucas |
+Placar: jan ≥ R$ 17 mil · fev ≥ R$ 20 mil · mar ≥ R$ 22 mil (sem os ovos; os ovos de revenda contam na meta da Páscoa).
+
+### Meta 4 — Caixa ≥ ~R$ 270–290 mil no fim de março (depende da verba de mídia)
+| Quando | Ação | Quem |
+|---|---|---|
+| toda segunda | Saldo, contas da semana e recebíveis × plano | Lucas |
+| jan–abr | Compras da Páscoa dentro do previsto (embalagem 28 mil, blister 4 mil, chocolate 30–40 mil, recheios ~8 mil) | Lucas |
+| 28/02 | Gatilho: pré-venda < 375 ovos → segunda metade da mídia não é liberada | Lucas + Nathalia |
+| mar | Freelas só nas 3 últimas semanas | Virginia |
