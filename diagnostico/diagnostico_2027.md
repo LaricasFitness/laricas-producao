@@ -927,3 +927,25 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - **Ano:** (1) **gerar caixa: saldo em 31/12/27 ≥ saldo de 1º/1 + R$ 25 mil**; (2) revenda **R$ 40 mil/mês em dez** (com a carteira atual); (3) delivery: todas as lojas ≥ 22% e 4 lojas.
 - **1º tri:** 2.500 ovos (≥ 90% antes do domingo); saldo ≥ R$ 290 mil no fim de mar; revenda ≥ R$ 20 mil em mar; 99/Keeta igual ao iFood; BV ≥ 22%; embalagens novas prontas.
 - **2º tri:** saldo ≥ R$ 265 mil no fim de jun; revenda ≥ R$ 30 mil em jun; mai e jun no máximo −10 mil cada; decisão BK/ZN/Maringá em abr; Tatuapé contratado para ago.
+
+## Plano 2027 — metas finais (Lucas, 20/12/2026)
+**Ano**
+1. **Gerar caixa** (terminar 2027 com caixa maior que em 1º/jan; projeção atual ~+25 mil).
+2. **Revenda: R$ 40 mil/mês em dez** (inclui a carteira atual de ~12 mil; pontos de venda, parcerias e clínicas novas).
+3. **Delivery: 2 categorias novas de produto e todas as lojas com margem ≥ 25%** (hoje BV 22%, BK 17%, ZN 21%, Maringá 14%).
+- **Meta sonho: LARC Café** (ponto físico e de experiência), projeto separado com gatilho.
+
+**1º tri (jan–mar) — foco total em Páscoa e rebranding**
+- 2.500 ovos (≥ 90% antes do domingo).
+- Caixa ≥ R$ 290 mil no fim de mar.
+- Revenda ≥ R$ 20 mil/mês em mar.
+- Rebranding concluído (lançado na Páscoa).
+- Preparação sem carga na cozinha: ficha, custo e embalagem do bolo de pote e do pão de mel 60g testados em jan (mês mais fraco, produção ~75% do normal).
+
+**2º tri (abr–jun)**
+- Caixa ≥ R$ 265 mil no fim de jun.
+- Revenda ≥ R$ 30 mil/mês em jun.
+- Decisão de delivery (BK, ZN, Maringá) em abr.
+- **Lançamento do pão de mel 60g em abr** (já existe na BV como isca de entrada; entra nas outras lojas com a embalagem nova).
+- **Lançamento do bolo de pote em mai** (começo da baixa, quando o delivery mais precisa).
+- Premissas mantidas: embalagens novas R$ 20 mil (fev–mar).
