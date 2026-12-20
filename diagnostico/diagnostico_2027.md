@@ -795,3 +795,24 @@ Proposta de uso (a validar):
 | **Resultado de caixa 2027** | **~−90 a −10 mil** |
 - Custo comum a partir de abr: ~R$ 62,7 mil/mês (56,7 + 2 estagiária + 4 segurança). Falta ~R$ 14 mil/mês num mês bom e ~R$ 20–26 mil na baixa; as novas frentes chegam a +14–16 mil/mês no meio do ano → meses bons no zero, baixa negativa (~−6 a −10 mil/mês).
 - Se a segurança de R$ 4 mil já incluir a estagiária: −65 a +15 mil.
+
+### Direção estratégica (Lucas, 20/12/2026)
+- Estagiária nova contratada já para a Páscoa (jan).
+- Os +R$ 4 mil/mês são **conteúdo** (fotos de produto, geração de conteúdo), além da estagiária.
+- **Apostas de 2027: revenda e delivery.** Posicionamento: sobremesa, não produto industrializado → delivery antes de e-commerce e clube.
+- **Sonho: ponto físico (café / Casa Laricas)** — produto fresco no balcão, experiência que o cliente grava e divulga.
+
+### Leitura dos números sobre a direção (para decidir junto)
+- Delivery é volume, não margem: BV 22%, BK 17%, ZN 21%, Maringá 14% de contribuição; cada R$ 1 de produção na BV traz R$ 0,99 (site R$ 1,66; revenda R$ 1,37). Apostar em delivery = disciplina de preço/promoção (já feita no iFood e na 99) + itens de sobremesa fresca (bolo de pote, pão de mel 60g).
+- O site é hoje o canal que mais deixa margem (R$ 14,4 mil/mês, 30% da contribuição). Proposta: **não apostar, mas não largar** — site no automático (rebranding, presentes na home, monte sua caixa, barra de frete), sem tempo do dono.
+- Clube: migrar para compra programada na Shopify e parar de esforçar. Mercado Livre e balcão: só atender.
+- Café: projeto separado com plano próprio; ideia para reduzir risco: o café também ser ponto de delivery (balcão + iFood pagando o aluguel). Gatilho sugerido: aporte dos sócios cobrindo o investimento + 6 meses de capital de giro, e operação atual sem prejuízo por 3 meses seguidos.
+
+### Caixa 2027 final (ordem de grandeza)
+| | R$ no ano |
+|---|---|
+| Com estagiária, conteúdo e comissão | −90 a −10 mil |
+| Conteúdo (4 mil/mês) absorve parte do orçamento de lançamento do rebranding | +15 a +20 mil |
+| Meta Ironberg: Alphaville e São Caetano no nível da Barra Funda (abr–dez) | +26 mil |
+| **Resultado** | **~−50 a +35 mil** |
+- 2027 é ano de investimento com chance real de fechar no zero; gerar caixa depende de Ironberg/HTC e da Páscoa com rebranding. Pontos de checagem: abril (pós-Páscoa) e julho (meio da baixa).
