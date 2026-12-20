@@ -816,3 +816,19 @@ Proposta de uso (a validar):
 | Meta Ironberg: Alphaville e São Caetano no nível da Barra Funda (abr–dez) | +26 mil |
 | **Resultado** | **~−50 a +35 mil** |
 - 2027 é ano de investimento com chance real de fechar no zero; gerar caixa depende de Ironberg/HTC e da Páscoa com rebranding. Pontos de checagem: abril (pós-Páscoa) e julho (meio da baixa).
+
+### Fechamento (20/12/2026)
+- Site no automático: aprovado (sem corte e sem esforço do dono).
+- Estudo do café: não agora.
+- **Diagnóstico concluído.** Plano 2027: apostar em revenda (Nathalia + Ironberg + HTC) e delivery (BV + Tatuapé darkstore; BK/ZN em prova até abril; Maringá licenciar ou cortar); site no automático; clube vira compra programada; café como projeto separado com gatilho. Checagens: abril e julho.
+
+### Pendências de sistema (depois do diagnóstico)
+- Resultado por canal com CMV pela ficha × fator, no lugar do % fixo.
+- Lalamove rateado por canal (incluindo revenda).
+- Conferir o CMV da Wafer.
+- Sacolas sem custo no cadastro.
+- Alerta "cliente de revenda sem pedido há X dias" (rotina da Nathalia).
+- Tabela de preço de revenda com piso por produto.
+- Comissão da Nathalia calculada no sistema (base 12 mil + 5%; conta nova 8% + R$ 150).
+- Frete: cubagem de vários itens avulsos (frete caro no site).
+- Clube → compra programada na Shopify.
