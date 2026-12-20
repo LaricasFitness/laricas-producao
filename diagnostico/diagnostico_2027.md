@@ -875,3 +875,30 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - Revenda: Alphaville e São Caetano ativos; HTC com 9 unidades; **pontos de venda ≥ R$ 28 mil/mês em junho**.
 - Delivery: decisão BK/ZN/Maringá em abril; Tatuapé contratado para agosto; bolo de pote e pão de mel 60g fixos no cardápio; todas as lojas ≥ 22%.
 - **Gatilho de abril:** se o saldo do fim de abril ficar abaixo de R$ 210 mil, o conteúdo cai para R$ 2 mil/mês e os investimentos de mai–jun são adiados.
+
+### Correção (20/12/2026): Páscoa pela meta de ovos e revenda pela nova definição
+- **Revenda (definição final):** pontos de venda + parcerias + **clínicas novas**. Ficam fora só as clínicas atuais (sócios) e os licenciados. Meta só de faturamento (sem meta por cliente).
+- **Carteira atual:** ~R$ 11–12 mil/mês (prateleira jul–dez: R$ 65,5 mil em ~5,6 meses; base da Nathalia R$ 12 mil). Os "~R$ 15 mil" de antes estavam errados.
+- **Páscoa 2026** (conversa "Análise portfólio Páscoa 2026 Laricas", Bling 18/02–30/04, sem delivery): 2.300 ovos produzidos, **1.859 vendidos, R$ 237,8 mil** (líquido de desconto, sem frete; ~R$ 128/ovo); 90% antes do domingo; as 2 últimas semanas fizeram 72%.
+- **Meta 2027: 2.700 ovos vendidos (+45%)** → ~R$ 345 mil de faturamento a ~R$ 128/ovo.
+- Conta da Páscoa 2027: faturamento 345 mil − custos de venda ~25% (frete, taxa, DAS) 86 mil − compras 67 mil (embalagem, blister, chocolate) − outros insumos ~14 mil − freelas ~12 mil = **~R$ 166 mil de margem**. Entrada: 15% em fev, 80% em mar, 5% em abr.
+- O erro anterior: usei o resultado de caixa de 2026 (~+60 mil líquido) como Páscoa; a meta de 2.700 ovos muda a escala.
+
+### Caixa do 1º semestre revisado (R$ mil)
+| | Jan | Fev | Mar | Abr | Mai | Jun |
+|---|---|---|---|---|---|---|
+| Queima base | −15 | −15 | −12 | −12 | −18 | −18 |
+| Páscoa (vendas − custos − compras − freelas) | −11 | +9 | +162 | +7 | — | — |
+| Custos novos (estagiária, conteúdo, CLT, fim Vivi) | −6,3 | −6,3 | −6,3 | −4,3 | −4,3 | −4,3 |
+| Frentes novas (Ironberg, HTC, carteira, BV, Increase, site) | +4,2 | +6,4 | +7,7 | +12,3 | +13,1 | +13,8 |
+| Comissão Nathalia (Ironberg/HTC) | −0,5 | −0,5 | −0,5 | −1,0 | −1,1 | −1,1 |
+| Investimentos | — | −2 | −7 | −6 | −5 | — |
+| **Resultado do mês** | **−29** | **−8** | **+144** | **−4** | **−15** | **−10** |
+| **Saldo (início ≈ 222)** | **193** | **185** | **329** | **325** | **310** | **300** |
+- 1º semestre: **~+78 mil** com a meta de ovos. Se a Páscoa repetir 2026 (1.859 ovos), a margem cai para ~R$ 100 mil e o semestre fica em ~+10 mil.
+- Mai–jun seguem negativos (−10 a −15 mil/mês): a baixa continua sendo o problema a resolver no 2º tri.
+
+### Metas revistas
+- **Ano:** (1) caixa em 31/12 ≥ saldo de 1º/jan; (2) revenda de ~R$ 12 mil para **R$ 40 mil/mês em dez**; (3) delivery com todas as lojas ≥ 22% e 4 lojas.
+- **1º tri:** 2.700 ovos (≥ 90% antes do domingo); saldo ≥ R$ 320 mil no fim de mar; revenda ≥ R$ 20 mil/mês em mar; 99/Keeta igual ao iFood; BV ≥ 22%.
+- **2º tri:** saldo ≥ R$ 300 mil no fim de jun; revenda ≥ R$ 30 mil/mês em jun; mai e jun no máximo −10 mil cada; decisão BK/ZN/Maringá em abr; Tatuapé contratado para ago.
