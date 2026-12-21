@@ -19,6 +19,7 @@ const mesHoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Americ
 const dataCurta = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7)
 
 // canal da matriz → canal_custos (só para o imposto e, sem DRE do canal, as taxas estimadas)
+const FORA_DO_TODOS = ['Revenda']
 const CANAL_CUSTOS = { 'iFood': 'ifood', '99 Food': '99food', 'Site': 'ecommerce', 'Clube': 'club', 'Revenda': 'b2b' }
 const IMPOSTO_PADRAO = 0.10
 
@@ -182,15 +183,21 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       })
     }
     const matrizes = Object.fromEntries(Object.entries(porCanal).map(([c, its]) => [c, montarMatriz(its)]))
-    const todas = Object.values(matrizes).flatMap(m => m.linhas)
-    matrizes.Todos = montarMatriz(consolidar(todas))
-    matrizes.Todos.semCusto = Object.values(matrizes).filter(m => m !== matrizes.Todos).flatMap(m => m.semCusto)
+    // Revenda fica fora do consolidado: preço de atacado e volume de poucos clientes distorceriam a régua do varejo
+    const varejo = Object.entries(matrizes).filter(([c]) => !FORA_DO_TODOS.includes(c))
+    const todas = varejo.flatMap(([, m]) => m.linhas)
+    if (todas.length) {
+      matrizes.Todos = montarMatriz(consolidar(todas))
+      matrizes.Todos.semCusto = varejo.flatMap(([, m]) => m.semCusto)
+    }
     const periodo = Object.fromEntries(vendas.map(v => [v.canal, `${v.fonte === 'saipos' ? 'Saipos' : v.fonte === 'shopify' ? 'Shopify' : 'Bling'} · ${v.periodo || ''}`]))
     return { matrizes, regras, periodo, todas }
   }, [data, vendas, dre, embs, mes, cmvDe])
 
   const canaisComDados = CANAIS_CARDAPIO.filter(c => calc?.matrizes[c])
-  const m = calc?.matrizes[canal] || (canal !== 'Todos' ? null : calc?.matrizes.Todos)
+  const abas = [...(calc?.matrizes.Todos ? ['Todos'] : []), ...canaisComDados]
+  const canalVis = abas.includes(canal) ? canal : abas[0]
+  const m = calc?.matrizes[canalVis]
   const vazio = !vendas.length
 
   return (
@@ -235,16 +242,16 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       ) : (
         <>
           <div className="tabs" style={{ marginBottom: 0, flexWrap: 'wrap' }}>
-            {['Todos', ...canaisComDados].map(c => (
-              <button key={c} className={`tab${canal === c ? ' active' : ''}`} onClick={() => setCanal(c)}>
-                {c === 'Todos' ? 'Todos os canais' : c}
+            {abas.map(c => (
+              <button key={c} className={`tab${canalVis === c ? ' active' : ''}`} onClick={() => setCanal(c)}>
+                {c === 'Todos' ? 'Todos (varejo)' : c}
               </button>
             ))}
           </div>
           {!m ? (
-            <div className="card card-pad" style={{ color: 'var(--gray-500)', fontSize: 13 }}>Sem vendas do {canal} em {rotuloMes(mes)}.</div>
+            <div className="card card-pad" style={{ color: 'var(--gray-500)', fontSize: 13 }}>Sem vendas do {canalVis} em {rotuloMes(mes)}.</div>
           ) : (
-            <Matriz m={m} canal={canal} calc={calc} mes={mes} incluirOverhead={incluirOverhead} canaisComDados={canaisComDados} />
+            <Matriz m={m} canal={canalVis} calc={calc} mes={mes} incluirOverhead={incluirOverhead} canaisComDados={canaisComDados} />
           )}
         </>
       )}
@@ -267,7 +274,7 @@ function Matriz({ m, canal, calc, mes, incluirOverhead, canaisComDados }) {
         <div className="kpi neutral">
           <div className="kpi-label">Venda (preço de cardápio)</div>
           <div className="kpi-value">{brl(m.valor, 0)}</div>
-          <div className="kpi-detail">{todos ? `${canaisComDados.length} canais` : calc.periodo[canal]}</div>
+          <div className="kpi-detail">{todos ? `${canaisComDados.filter(c => !FORA_DO_TODOS.includes(c)).length} canais de varejo` : calc.periodo[canal]}</div>
         </div>
         <div className="kpi ok">
           <div className="kpi-label">Margem de contribuição</div>
@@ -286,7 +293,7 @@ function Matriz({ m, canal, calc, mes, incluirOverhead, canaisComDados }) {
         <div style={{ fontSize: 11, color: 'var(--gray-500)', marginTop: 6, lineHeight: 1.5 }}>
           Linha vertical: popularidade alta a partir de {pct(m.corteMix, 1)} das unidades (70% da participação média de {m.linhas.length} itens).
           Linha horizontal: margem média de {brl(m.mcMedia)} por unidade.
-          {todos ? ' Consolidado: o mesmo produto somado em todos os canais.' : regra && ` Custo do ${canal}: ${pct(regra.pct)} da venda (promoções + taxas + marketing da plataforma; ${regra.origem}) e imposto de ${pct(regra.imposto, 0)}.`}
+          {todos ? ` Consolidado: o mesmo produto somado nos canais de varejo.${canaisComDados.some(c => FORA_DO_TODOS.includes(c)) ? ' A Revenda fica de fora (preço de atacado mudaria a régua do varejo) e tem aba própria; no quadro por canal ela aparece.' : ''}` : regra && ` Custo do ${canal}: ${pct(regra.pct)} da venda (promoções + taxas + marketing da plataforma; ${regra.origem}) e imposto de ${pct(regra.imposto, 0)}.`}
           {' '}CMV {incluirOverhead ? 'total (com overhead)' : 'direto'} da ficha; kits e duplas usam a média dos sabores.
         </div>
       </div>
