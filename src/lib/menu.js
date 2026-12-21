@@ -50,6 +50,7 @@ export const MENU = [
     subs: [
       { id: 'ficha',       label: 'Ficha do produto' },
       { id: 'ranking',     label: 'Ranking de margem' },
+      { id: 'cardapio',    label: 'Engenharia de cardápio' },
       { id: 'evolucao',    label: 'Evolução do CMV' },
       { id: 'estoque',     label: 'CMV do mês' },
       { id: 'preparacoes', label: 'Custo de preparações' },

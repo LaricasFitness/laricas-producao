@@ -21,7 +21,7 @@
 //   sem loja ("nenhuma"): quantidade, total e total dos produtos. Base do nº de pedidos (embalagem de envio)
 //   e da receita de Revenda e Venda direta pelas vendas do Bling. Também lista os pedidos de produto para
 //   marketing (lojas Bonificação, Ativação - Premiação, Ativação - Degustação, Marketing e Shopify com voucher de metade ou mais).
-// POST {acao:'itens', ids:[...]}  itens (código, quantidade) de até 40 pedidos; `faltam` se o Bling pediu pausa.
+// POST {acao:'itens', ids:[...]}  itens (código, quantidade, valor unitário) de até 40 pedidos; `faltam` se o Bling pediu pausa.
 // POST {acao:'resumoCaixa', mes}  extrato do Bling do mês (id, data, valor, conta) para conferir o caixa do sistema.
 // POST {acao:'pagas', tipo:'pagar'|'receber', de, ate}  contas pagas no período (prova da competência).
 // POST {acao:'melhorenvio', mes}  etiquetas do mês no Melhor Envio (API, MELHORENVIO_TOKEN).
@@ -272,7 +272,7 @@ async function itensContas(tk, db, fonte, c, de, ate) {
 }
 
 // ───────────── Pedidos do mês ─────────────
-async function pedidosDoMes(tk, mes) {
+async function pedidosDoMes(tk, mes, cardapio = false) {
   const sit = await situacoes(tk), nomes = await lojas(tk)
   const q0 = { limite: 100, dataInicial: mes + '-01', dataFinal: ultimoDia(mes), 'idsSituacoes[]': [sit.aberto, sit.atendido] }
   const porLoja = {}, vistos = new Set(), marketing = []
@@ -287,7 +287,7 @@ async function pedidosDoMes(tk, mes) {
       const l = porLoja[id] ||= { lojaId: id, nome: nomes[id] || String(id), pedidos: 0, total: 0, totalProdutos: 0 }
       l.pedidos++; l.total += Number(p.total) || 0; l.totalProdutos += Number(p.totalProdutos) || 0
       // Clube e Mercado Livre: os números dos pedidos, para ler o detalhe (frete, desconto, comissão do ML) na ação 'itens'
-      if (LOJAS_DETALHE.test(l.nome)) (l.ids ||= []).push(p.id)
+      if (LOJAS_DETALHE.test(l.nome) || (cardapio && LOJAS_CARDAPIO.test(l.nome))) (l.ids ||= []).push(p.id)
       // produto que saiu sem venda: lojas de marketing e pedidos da Shopify pagos com voucher
       const tipo = LOJAS_MKT.find(([re]) => re.test(l.nome))?.[1]
         || ((/shopify/i.test(l.nome) || /^\d{10,}$/.test(p.numeroLoja || '')) && (Number(p.totalProdutos) || 0) > 0
@@ -541,6 +541,8 @@ const LOJAS_MKT = [[/bonifica/i, 'bonificacao'], [/premia/i, 'premiacao'], [/deg
 const VOUCHER_MIN = 0.5
 // Lojas cuja receita da DRE sai do detalhe de cada pedido (src/lib/canaisBling.js)
 const LOJAS_DETALHE = /clube|mercado ?livre/i
+// Com {cardapio:true} na ação 'pedidos', também os números dos pedidos de Revenda (engenharia de cardápio)
+const LOJAS_CARDAPIO = /^revenda|laricas experience/i
 
 // Itens (código e quantidade) de até 40 pedidos. Limite do Bling no meio: devolve o que leu e os que faltam.
 async function itensDosPedidos(tk, ids) {
@@ -548,7 +550,7 @@ async function itensDosPedidos(tk, ids) {
   for (let i = 0; i < ids.length; i++) {
     try {
       const d = (await bling(tk, `/pedidos/vendas/${ids[i]}`))?.data
-      pedidos.push({ id: ids[i], itens: (d?.itens || []).map(it => ({ codigo: it.codigo || '', descricao: it.descricao || '', quantidade: Number(it.quantidade) || 0 })),
+      pedidos.push({ id: ids[i], itens: (d?.itens || []).map(it => ({ codigo: it.codigo || '', descricao: it.descricao || '', quantidade: Number(it.quantidade) || 0, valor: Number(it.valor) || 0 })),
         totalProdutos: Number(d?.totalProdutos) || 0, total: Number(d?.total) || 0, frete: Number(d?.transporte?.frete) || 0,
         data: d?.data || '', outras: Number(d?.outrasDespesas) || 0,
         // marketplace (Mercado Livre): comissão e frete que o ML cobra da loja
@@ -575,7 +577,7 @@ export default async function handler(req, res) {
       const mes = String(req.body.mes || '')
       if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ erro: 'Mês inválido' })
       const db = banco(), tk = await tokenBling(db)
-      return res.status(200).json(await pedidosDoMes(tk, mes))
+      return res.status(200).json(await pedidosDoMes(tk, mes, !!req.body.cardapio))
     }
     if (acao === 'itens') {
       const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(String).filter(x => /^\d+$/.test(x)).slice(0, 40)

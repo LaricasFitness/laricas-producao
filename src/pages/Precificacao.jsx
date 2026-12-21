@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../supabase'
 import ControleEstoque from './Estoque'
 import { CustoPreparacoes, OverheadMensal } from './MatPrimas'
 import SimularCampanha from './SimularCampanha'
 import FichaProduto from './FichaProduto'
+import EngenhariaCardapio from './EngenhariaCardapio'
 import { RefreshCw, Save } from 'lucide-react'
 import { ocultoSazonal } from '../lib/sazonal'
 
@@ -486,11 +487,14 @@ export default function Precificacao({ sub, onSub }) {
       .then(() => setSnapshotKey(k => k + 1))
   }, [data])
 
+  const cmvDeProduto = useCallback(p => cmvEfetivo(p.cmvTotalReal ?? p.cmvTotal, incluirOverhead, data?.overheadPorUnidade, parseFloat(p.emb.equivalencia_overhead)||1), [incluirOverhead, data])
+
   return (
     <>
       <div className="tabs hub-tabs" style={{marginBottom:0}}>
         <button className={`tab${aba==='ficha'?' active':''}`} onClick={()=>setAba('ficha')}>🧾 Ficha do Produto</button>
         <button className={`tab${aba==='ranking'?' active':''}`} onClick={()=>setAba('ranking')}>🏆 Ranking de Margem</button>
+        <button className={`tab${aba==='cardapio'?' active':''}`} onClick={()=>setAba('cardapio')}>⭐ Engenharia de Cardápio</button>
         <button className={`tab${aba==='evolucao'?' active':''}`} onClick={()=>setAba('evolucao')}>📈 Evolução do CMV</button>
         <button className={`tab${aba==='estoque'?' active':''}`} onClick={()=>setAba('estoque')}>📅 CMV do Mês</button>
         <button className={`tab${aba==='preparacoes'?' active':''}`} onClick={()=>setAba('preparacoes')}>🧪 Custo de Preparações</button>
@@ -546,6 +550,7 @@ export default function Precificacao({ sub, onSub }) {
           {aba==='ficha'     && <FichaProduto data={dataVis} reload={reload} incluirOverhead={incluirOverhead}
             cmvDe={p => cmvEfetivo(p.cmvTotalReal ?? p.cmvTotal, incluirOverhead, data.overheadPorUnidade, parseFloat(p.emb.equivalencia_overhead)||1)} />}
           {aba==='ranking'   && <RankingMargem data={dataVis} reload={reload} incluirOverhead={incluirOverhead} />}
+          {aba==='cardapio'  && <EngenhariaCardapio data={dataVis} incluirOverhead={incluirOverhead} cmvDe={cmvDeProduto} />}
           {aba==='evolucao'  && <EvolucaoCMV key={snapshotKey} />}
           {aba==='simular'   && <SimularProduto data={dataVis} incluirOverhead={incluirOverhead} />}
           {aba==='campanha'  && <SimularCampanha data={dataVis}
