@@ -194,7 +194,8 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
   const calc = useMemo(() => {
     if (!data) return null
     const cmvSku = {}
-    for (const p of data.produtos || []) if (p.cmvTotal > 0) cmvSku[p.emb.codigo.toUpperCase()] = cmvDe(p)
+    // só produtos com ficha (preparações): sem ela o custo seria só o rótulo/embalagem
+    for (const p of data.produtos || []) if (p.cmvTotal > 0 && !p.semFicha) cmvSku[p.emb.codigo.toUpperCase()] = cmvDe(p)
     const nomes = { ...embs }
     for (const p of data.produtos || []) nomes[p.emb.codigo.toUpperCase()] = { ...(nomes[p.emb.codigo.toUpperCase()] || {}), codigo: p.emb.codigo, nome: p.emb.nome }
     const custoDRE = custoDosCanais(dre, mes || mesHoje())

@@ -135,15 +135,13 @@ const qtdKit = s => {
 // Devolve { chave, rotulo, partes: [{ sku } | { familia }, n] } ou null (não reconhecido).
 // embs: { CODIGO_MAIUSCULO: { codigo, nome, planejar_como, planejar_fator } }
 export function composicaoItem(item, sku, embs = {}) {
-  // 1) código do produto (Shopify, Bling) que existe no cadastro; "planejar como" (Lets Poke = 6 BITES)
+  // 1) código do produto (Shopify, Bling) que existe no cadastro. Vale a ficha do próprio produto (com a embalagem
+  //    dele); sem ficha, o "planejar como" (Lets Poke = 6 BITES) entra como alternativa (alt).
   const cad = sku ? embs[String(sku).toUpperCase()] : null
   if (cad) {
-    if (cad.planejar_como && embs[String(cad.planejar_como).toUpperCase()]) {
-      const alvo = embs[String(cad.planejar_como).toUpperCase()]
-      const n = Number(cad.planejar_fator) || 1
-      return { chave: `sku:${cad.codigo}`, rotulo: cad.nome, partes: [{ sku: alvo.codigo, n }] }
-    }
-    return { chave: `sku:${cad.codigo}`, rotulo: cad.nome, partes: [{ sku: cad.codigo, n: 1 }] }
+    const alvo = cad.planejar_como && embs[String(cad.planejar_como).toUpperCase()]
+    const alt = alvo ? [{ sku: alvo.codigo, n: Number(cad.planejar_fator) || 1 }] : null
+    return { chave: `sku:${cad.codigo}`, rotulo: cad.nome, partes: [{ sku: cad.codigo, n: 1 }], alt }
   }
   const s = norm(item).replace(/brigadeirao/g, 'brigadeiro')
   // 2) kit de Black Friday: 1 pão de mel 100g + 1 barra do mesmo sabor
@@ -188,8 +186,13 @@ export function custoRevendaItem(rev, revendaDoCodigo, v) {
 
 export function cmvDaComposicao(comp, cmvSku) {
   if (!comp) return null
+  const proprio = cmvDasPartes(comp.partes, cmvSku)
+  if (proprio != null || !comp.alt) return proprio
+  return cmvDasPartes(comp.alt, cmvSku)
+}
+function cmvDasPartes(partes, cmvSku) {
   let total = 0
-  for (const p of comp.partes) {
+  for (const p of partes) {
     let c
     if (p.sku) c = cmvSku[String(p.sku).toUpperCase()]
     else {
