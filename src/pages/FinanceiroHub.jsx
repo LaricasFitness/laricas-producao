@@ -11,6 +11,7 @@ import { lerPlanilhaKeeta } from '../lib/planilhaKeeta'
 import { lerRelatorioMercadoPago, lerVendasMercadoPagoXlsx } from '../lib/relatorioMercadoPago'
 import { lerDetalhesBling, canaisDoBling } from '../lib/canaisBling'
 import FinanceiroDRE from './FinanceiroDRE'
+import FinanceiroFluxoCaixa from './FinanceiroFluxoCaixa'
 import { margemPorCanal, POOLS_ENVIO } from '../lib/margemCanal'
 import { resultadoMes, somarMeses, GRUPOS_CANAL, COLUNAS } from '../lib/resultadoCanal'
 import { carregarMes } from '../lib/dreLaricas'
@@ -48,10 +49,12 @@ export default function FinanceiroHub({ sub: subMenu, onSub }) {
     <>
       <div className="tabs hub-tabs" style={{ marginBottom: 0 }}>
         <button className={`tab${sub === 'dre' ? ' active' : ''}`} onClick={() => setSub('dre')}>📋 DRE</button>
+        <button className={`tab${sub === 'fluxo' ? ' active' : ''}`} onClick={() => setSub('fluxo')}>💸 Fluxo de caixa</button>
         <button className={`tab${sub === 'margem' ? ' active' : ''}`} onClick={() => setSub('margem')}>📊 Resultado por canal</button>
         <button className={`tab${sub === 'importar' ? ' active' : ''}`} onClick={() => setSub('importar')}>⬆️ Importar e classificar</button>
       </div>
       {sub === 'dre' && <FinanceiroDRE />}
+      {sub === 'fluxo' && <FinanceiroFluxoCaixa />}
       {sub === 'margem' && <TelaResultadoCanal />}
       {sub === 'importar' && <TelaImportar />}
     </>
