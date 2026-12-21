@@ -541,8 +541,8 @@ const LOJAS_MKT = [[/bonifica/i, 'bonificacao'], [/premia/i, 'premiacao'], [/deg
 const VOUCHER_MIN = 0.5
 // Lojas cuja receita da DRE sai do detalhe de cada pedido (src/lib/canaisBling.js)
 const LOJAS_DETALHE = /clube|mercado ?livre/i
-// Com {cardapio:true} na ação 'pedidos', também os números dos pedidos de Revenda (engenharia de cardápio)
-const LOJAS_CARDAPIO = /^revenda|laricas experience/i
+// Com {cardapio:true} na ação 'pedidos', também os números dos pedidos de Revenda e Venda Direta (engenharia de cardápio)
+const LOJAS_CARDAPIO = /^revenda|laricas experience|^venda direta/i
 
 // Itens (código e quantidade) de até 40 pedidos. Limite do Bling no meio: devolve o que leu e os que faltam.
 async function itensDosPedidos(tk, ids) {

@@ -14,7 +14,15 @@ import { custoCanal, marketingCanal } from './dre'
 // O valor gravado é sempre o preço cheio × quantidade (antes de cupons e promoções): o desconto entra no
 // custo do canal, que sai da DRE por canal (promoções + taxas + marketing da plataforma ÷ vendas).
 
-export const CANAIS_CARDAPIO = ['iFood', '99 Food', 'Keeta', 'Site', 'Clube', 'Mercado Livre', 'Revenda']
+export const CANAIS_CARDAPIO = ['Revenda', 'iFood', '99 Food', 'Keeta', 'Site', 'Clube', 'Mercado Livre', 'Venda Direta', 'Ativação']
+// Grupos de canais com preço e custo parecidos: a régua da matriz é calculada dentro de cada grupo
+export const GRUPOS_CARDAPIO = [
+  { id: 'Revenda',  canais: ['Revenda'] },
+  { id: 'Delivery', canais: ['iFood', '99 Food', 'Keeta'] },
+  { id: 'Varejo',   canais: ['Site', 'Clube', 'Mercado Livre'] },
+  { id: 'Direto',   canais: ['Venda Direta', 'Ativação'] },
+]
+export const grupoDoCanal = c => GRUPOS_CARDAPIO.find(g => g.canais.includes(c))?.id || null
 export const CANAIS_SAIPOS = ['iFood', '99 Food', 'Keeta']
 
 export const QUADRANTES = {
@@ -82,7 +90,7 @@ export function itensDaShopify(pedidos) {
 }
 
 // Loja do Bling → canal da matriz (as de marketing e o site, que vem da Shopify, ficam de fora)
-export const LOJAS_BLING = [[/clube/i, 'Clube'], [/mercado ?livre/i, 'Mercado Livre'], [/^revenda|laricas experience/i, 'Revenda']]
+export const LOJAS_BLING = [[/clube/i, 'Clube'], [/mercado ?livre/i, 'Mercado Livre'], [/^revenda|laricas experience/i, 'Revenda'], [/^venda direta/i, 'Venda Direta']]
 export const canalDaLoja = nome => LOJAS_BLING.find(([re]) => re.test(nome || ''))?.[1] || null
 
 // lojas: 'lojas' da ação 'pedidos' (com ids); det: { id: { itens: [{ codigo, descricao, quantidade, valor }] } }

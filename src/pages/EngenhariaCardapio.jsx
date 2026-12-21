@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../supabase'
 import { RefreshCw, Upload, ShoppingBag, Package } from 'lucide-react'
 import {
-  CANAIS_CARDAPIO, CANAIS_SAIPOS, QUADRANTES, lerItensCardapio, itensDaShopify, itensDoBling, canalDaLoja,
+  CANAIS_CARDAPIO, CANAIS_SAIPOS, GRUPOS_CARDAPIO, QUADRANTES, lerItensCardapio, itensDaShopify, itensDoBling, canalDaLoja,
   composicaoItem, cmvDaComposicao, custoDosCanais, montarMatriz, consolidar,
 } from '../lib/cardapio'
 import { lerDetalhesBling } from '../lib/canaisBling'
@@ -19,9 +19,10 @@ const mesHoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Americ
 const dataCurta = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7)
 
 // canal da matriz → canal_custos (só para o imposto e, sem DRE do canal, as taxas estimadas)
-const FORA_DO_TODOS = ['Revenda']
 const CANAL_CUSTOS = { 'iFood': 'ifood', '99 Food': '99food', 'Site': 'ecommerce', 'Clube': 'club', 'Revenda': 'b2b' }
 const IMPOSTO_PADRAO = 0.10
+
+const lista = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1]
 
 // Cor do quadrante: só no selo da tabela, sempre com o nome escrito (a posição no gráfico já diz o quadrante)
 const SELO = {
@@ -52,7 +53,8 @@ async function gravarVendas(mes, canal, itens, fonte, periodo) {
 
 export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
   const [mes, setMes] = useState(null)
-  const [canal, setCanal] = useState('Todos')
+  const [grupo, setGrupo] = useState('Geral')
+  const [sub, setSub] = useState('')   // canal dentro do grupo ('' = o grupo inteiro)
   const [vendas, setVendas] = useState([])
   const [mesesCom, setMesesCom] = useState([])
   const [dre, setDre] = useState([])
@@ -113,7 +115,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       setMsg({ tipo: 'ok', txt: `${canalArquivo} · ${rotuloMes(r.mes)} (${dataCurta(r.inicio)} a ${dataCurta(r.fim)}): ${r.itens.length} itens, ${fmt(un)} unidades, ${brl(val)}.` })
       await atualizarMeses()
       if (r.mes !== mes) setMes(r.mes); else await carregar(r.mes)
-      setCanal(canalArquivo)
+      setGrupo('Delivery'); setSub(canalArquivo)
     } catch (err) { setMsg({ tipo: 'danger', txt: err.message || String(err) }) }
     setOcupado('')
   }
@@ -128,19 +130,19 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       const itens = itensDaShopify(j.pedidos)
       await gravarVendas(mes, 'Site', itens, 'shopify', `${(j.pedidos || []).length} pedidos`)
       setMsg({ tipo: 'ok', txt: `Site · ${rotuloMes(mes)}: ${(j.pedidos || []).length} pedidos, ${itens.length} itens.` })
-      await atualizarMeses(); await carregar(mes); setCanal('Site')
+      await atualizarMeses(); await carregar(mes); setGrupo('Varejo'); setSub('Site')
     } catch (err) { setMsg({ tipo: 'danger', txt: `Site: ${err.message || err}` }) }
     setOcupado('')
   }
 
-  // ── Clube, Mercado Livre e Revenda (Bling) ──
+  // ── Clube, Mercado Livre, Revenda e Venda Direta (Bling) ──
   async function buscarBling() {
     setMsg(null); setOcupado('Lendo os pedidos do mês no Bling…')
     try {
       const { lojas = [] } = await chamarFin({ acao: 'pedidos', mes, cardapio: true })
       const nossas = lojas.filter(l => canalDaLoja(l.nome))
       const ids = nossas.flatMap(l => l.ids || [])
-      if (!ids.length) throw new Error(`nenhum pedido do Clube, Mercado Livre ou Revenda em ${rotuloMes(mes)}.`)
+      if (!ids.length) throw new Error(`nenhum pedido do Clube, Mercado Livre, Revenda ou Venda Direta em ${rotuloMes(mes)}.`)
       const det = await lerDetalhesBling(chamarFin, ids, (lidos, total) => setOcupado(`Lendo os pedidos no Bling: ${lidos}/${total}`))
       const porCanal = itensDoBling(nossas, det)
       const partes = []
@@ -168,7 +170,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       const cc = canaisCC[CANAL_CUSTOS[c]]
       const imposto = cc ? cc.imposto : IMPOSTO_PADRAO
       if (custoDRE[c]) return { pct: custoDRE[c].pct, imposto, origem: `DRE ${custoDRE[c].meses.map(rotuloMes).join(', ')}` }
-      if (c === 'Revenda') return { pct: 0, imposto, origem: 'sem taxa de plataforma' }
+      if (c === 'Revenda' || c === 'Venda Direta') return { pct: 0, imposto, origem: 'sem taxa de plataforma' }
       if (cc) return { pct: cc.taxa + cc.comissao + cc.desconto, imposto, origem: 'custos por canal (estimativa)' }
       return { pct: 0, imposto, origem: 'sem dado do canal' }
     }
@@ -183,21 +185,25 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       })
     }
     const matrizes = Object.fromEntries(Object.entries(porCanal).map(([c, its]) => [c, montarMatriz(its)]))
-    // Revenda fica fora do consolidado: preço de atacado e volume de poucos clientes distorceriam a régua do varejo
-    const varejo = Object.entries(matrizes).filter(([c]) => !FORA_DO_TODOS.includes(c))
-    const todas = varejo.flatMap(([, m]) => m.linhas)
-    if (todas.length) {
-      matrizes.Todos = montarMatriz(consolidar(todas))
-      matrizes.Todos.semCusto = varejo.flatMap(([, m]) => m.semCusto)
+    // Cada grupo (Revenda, Delivery, Varejo, Direto) tem a sua matriz: o mesmo produto somado nos canais do grupo.
+    // Grupo com um canal só usa a matriz do canal.
+    const grupos = {}
+    for (const g of GRUPOS_CARDAPIO) {
+      const cs = g.canais.filter(c => matrizes[c])
+      if (!cs.length) continue
+      const mg = cs.length === 1 ? matrizes[cs[0]] : montarMatriz(consolidar(cs.flatMap(c => matrizes[c].linhas)))
+      if (cs.length > 1) mg.semCusto = cs.flatMap(c => matrizes[c].semCusto)
+      grupos[g.id] = { m: mg, canais: cs }
     }
     const periodo = Object.fromEntries(vendas.map(v => [v.canal, `${v.fonte === 'saipos' ? 'Saipos' : v.fonte === 'shopify' ? 'Shopify' : 'Bling'} · ${v.periodo || ''}`]))
-    return { matrizes, regras, periodo, todas }
+    return { matrizes, grupos, regras, periodo }
   }, [data, vendas, dre, embs, mes, cmvDe])
 
   const canaisComDados = CANAIS_CARDAPIO.filter(c => calc?.matrizes[c])
-  const abas = [...(calc?.matrizes.Todos ? ['Todos'] : []), ...canaisComDados]
-  const canalVis = abas.includes(canal) ? canal : abas[0]
-  const m = calc?.matrizes[canalVis]
+  const gruposCom = GRUPOS_CARDAPIO.filter(g => calc?.grupos[g.id])
+  const grupoVis = calc?.grupos[grupo] ? grupo : 'Geral'
+  const gv = calc?.grupos[grupoVis]
+  const subVis = gv && gv.canais.includes(sub) ? sub : ''
   const vazio = !vendas.length
 
   return (
@@ -225,7 +231,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
           <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={escolherArquivo} style={{ display: 'none' }} />
         </div>
         <button className="btn btn-ghost btn-sm" disabled={!!ocupado || semTabela} onClick={buscarSite}><ShoppingBag size={13} /> Buscar site (Shopify)</button>
-        <button className="btn btn-ghost btn-sm" disabled={!!ocupado || semTabela} onClick={buscarBling}><Package size={13} /> Buscar Clube, Mercado Livre e Revenda (Bling)</button>
+        <button className="btn btn-ghost btn-sm" disabled={!!ocupado || semTabela} onClick={buscarBling}><Package size={13} /> Buscar Clube, Mercado Livre, Revenda e Venda Direta (Bling)</button>
         {ocupado && <span style={{ fontSize: 12, color: 'var(--gray-500)', display: 'flex', alignItems: 'center', gap: 6 }}><RefreshCw size={13} className="spin" /> {ocupado}</span>}
       </div>
       {msg && <div className={`alert-banner ${msg.tipo}`}>{msg.txt}</div>}
@@ -236,22 +242,33 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
         <div className="card card-pad" style={{ color: 'var(--gray-500)', fontSize: 13, lineHeight: 1.6 }}>
           Nenhuma venda por item em {rotuloMes(mes)}. Na Saipos, abra <b>Relatórios › Itens vendidos</b>, escolha o mês,
           filtre <b>Canal/Origem da venda</b> (iFood, 99 Food ou Keeta), clique em Buscar e em Exportar Excel; aqui, escolha o
-          mesmo canal e envie o arquivo. Site, Clube, Mercado Livre e Revenda vêm pelos botões da Shopify e do Bling.
+          mesmo canal e envie o arquivo. Site, Clube, Mercado Livre, Revenda e Venda Direta vêm pelos botões da Shopify e do Bling.
           {mesesCom.length > 0 && <> Meses com dados: {mesesCom.map(x => <button key={x} className="btn btn-ghost btn-sm" style={{ marginLeft: 6 }} onClick={() => setMes(x)}>{rotuloMes(x)}</button>)}</>}
         </div>
       ) : (
         <>
           <div className="tabs" style={{ marginBottom: 0, flexWrap: 'wrap' }}>
-            {abas.map(c => (
-              <button key={c} className={`tab${canalVis === c ? ' active' : ''}`} onClick={() => setCanal(c)}>
-                {c === 'Todos' ? 'Todos (varejo)' : c}
+            {['Geral', ...gruposCom.map(g => g.id)].map(g => (
+              <button key={g} className={`tab${grupoVis === g ? ' active' : ''}`} onClick={() => { setGrupo(g); setSub('') }}>
+                {g}{g !== 'Geral' && calc.grupos[g].canais.length > 1 ? ` (${calc.grupos[g].canais.length})` : ''}
               </button>
             ))}
           </div>
-          {!m ? (
-            <div className="card card-pad" style={{ color: 'var(--gray-500)', fontSize: 13 }}>Sem vendas do {canalVis} em {rotuloMes(mes)}.</div>
+          {gv && gv.canais.length > 1 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {['', ...gv.canais].map(c => (
+                <button key={c || 'todos'} className={`btn btn-sm ${subVis === c ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setSub(c)}>
+                  {c || `Todo o ${grupoVis}`}
+                </button>
+              ))}
+            </div>
+          )}
+          {grupoVis === 'Geral' ? (
+            <Geral calc={calc} gruposCom={gruposCom} canaisComDados={canaisComDados} />
+          ) : subVis ? (
+            <Matriz m={calc.matrizes[subVis]} canais={[subVis]} calc={calc} incluirOverhead={incluirOverhead} />
           ) : (
-            <Matriz m={m} canal={canalVis} calc={calc} mes={mes} incluirOverhead={incluirOverhead} canaisComDados={canaisComDados} />
+            <Matriz m={gv.m} canais={gv.canais} calc={calc} incluirOverhead={incluirOverhead} />
           )}
         </>
       )}
@@ -259,10 +276,10 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
   )
 }
 
-function Matriz({ m, canal, calc, mes, incluirOverhead, canaisComDados }) {
-  const todos = canal === 'Todos'
+function Matriz({ m, canais, calc, incluirOverhead }) {
+  const todos = canais.length > 1, canal = canais[0]
   const porClasse = Object.fromEntries(Object.keys(QUADRANTES).map(k => [k, m.linhas.filter(l => l.classe === k)]))
-  const regra = calc.regras[canal]
+  const regra = todos ? null : calc.regras[canal]
   return (
     <>
       <div className="kpi-row">
@@ -274,7 +291,7 @@ function Matriz({ m, canal, calc, mes, incluirOverhead, canaisComDados }) {
         <div className="kpi neutral">
           <div className="kpi-label">Venda (preço de cardápio)</div>
           <div className="kpi-value">{brl(m.valor, 0)}</div>
-          <div className="kpi-detail">{todos ? `${canaisComDados.filter(c => !FORA_DO_TODOS.includes(c)).length} canais de varejo` : calc.periodo[canal]}</div>
+          <div className="kpi-detail">{todos ? canais.join(' + ') : calc.periodo[canal]}</div>
         </div>
         <div className="kpi ok">
           <div className="kpi-label">Margem de contribuição</div>
@@ -293,7 +310,7 @@ function Matriz({ m, canal, calc, mes, incluirOverhead, canaisComDados }) {
         <div style={{ fontSize: 11, color: 'var(--gray-500)', marginTop: 6, lineHeight: 1.5 }}>
           Linha vertical: popularidade alta a partir de {pct(m.corteMix, 1)} das unidades (70% da participação média de {m.linhas.length} itens).
           Linha horizontal: margem média de {brl(m.mcMedia)} por unidade.
-          {todos ? ` Consolidado: o mesmo produto somado nos canais de varejo.${canaisComDados.some(c => FORA_DO_TODOS.includes(c)) ? ' A Revenda fica de fora (preço de atacado mudaria a régua do varejo) e tem aba própria; no quadro por canal ela aparece.' : ''}` : regra && ` Custo do ${canal}: ${pct(regra.pct)} da venda (promoções + taxas + marketing da plataforma; ${regra.origem}) e imposto de ${pct(regra.imposto, 0)}.`}
+          {todos ? ` Consolidado: o mesmo produto somado em ${lista(canais)}, cada um com o custo do seu canal.` : regra && ` Custo do ${canal}: ${pct(regra.pct)} da venda (promoções + taxas + marketing da plataforma; ${regra.origem}) e imposto de ${pct(regra.imposto, 0)}.`}
           {' '}CMV {incluirOverhead ? 'total (com overhead)' : 'direto'} da ficha; kits e duplas usam a média dos sabores.
         </div>
       </div>
@@ -318,7 +335,7 @@ function Matriz({ m, canal, calc, mes, incluirOverhead, canaisComDados }) {
       </div>
 
       <Tabela m={m} todos={todos} />
-      {todos && canaisComDados.length > 1 && <PorCanal calc={calc} canais={canaisComDados} />}
+      {todos && <PorCanal calc={calc} canais={canais} />}
 
       {m.semCusto.length > 0 && (
         <div className="alert-banner warning" style={{ fontSize: 12 }}>
@@ -447,7 +464,7 @@ function Tabela({ m, todos }) {
 }
 
 // Consolidado: a classe de cada produto em cada canal (o mesmo produto pode ser estrela num e cão no outro)
-function PorCanal({ calc, canais }) {
+function PorCanal({ calc, canais, grupos, titulo = 'Cada produto em cada canal' }) {
   const linhas = useMemo(() => {
     const g = {}
     for (const c of canais) for (const l of calc.matrizes[c].linhas) {
@@ -459,14 +476,23 @@ function PorCanal({ calc, canais }) {
     }
     return Object.values(g).sort((a, b) => b.total - a.total)
   }, [calc, canais])
+  const inicio = c => !!grupos && grupos.some(g => g.canais[0] === c)
   return (
     <div className="card" style={{ overflowX: 'auto' }}>
-      <div style={{ padding: '12px 14px 4px', fontWeight: 700, fontSize: 14 }}>Cada produto em cada canal</div>
+      <div style={{ padding: '12px 14px 4px', fontWeight: 700, fontSize: 14 }}>{titulo}</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
         <thead>
+          {grupos && (
+            <tr style={{ background: 'var(--gray-50)' }}>
+              <th />
+              {grupos.map(g => (
+                <th key={g.id} colSpan={g.canais.length} style={{ padding: '8px 10px 0', textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--gray-500)', borderLeft: '2px solid var(--gray-200)' }}>{g.id}</th>
+              ))}
+            </tr>
+          )}
           <tr style={{ background: 'var(--gray-50)', borderBottom: '2px solid var(--gray-200)' }}>
             <th style={{ padding: '8px 10px', textAlign: 'left' }}>Produto</th>
-            {canais.map(c => <th key={c} style={{ padding: '8px 10px', textAlign: 'left', whiteSpace: 'nowrap' }}>{c}</th>)}
+            {canais.map(c => <th key={c} style={{ padding: '8px 10px', textAlign: 'left', whiteSpace: 'nowrap', ...(inicio(c) ? { borderLeft: '2px solid var(--gray-200)' } : {}) }}>{c}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -476,7 +502,7 @@ function PorCanal({ calc, canais }) {
               {canais.map(c => {
                 const x = l.canais[c]
                 return (
-                  <td key={c} style={{ padding: '7px 10px', whiteSpace: 'nowrap' }}>
+                  <td key={c} style={{ padding: '7px 10px', whiteSpace: 'nowrap', ...(inicio(c) ? { borderLeft: '2px solid var(--gray-200)' } : {}) }}>
                     {x ? <><Selo classe={x.classe} /><div style={{ color: 'var(--gray-500)', marginTop: 2 }}>{fmt(x.qtd)} un. · {brl(x.mc)}/un.</div></> : <span style={{ color: 'var(--gray-300)' }}>—</span>}
                   </td>
                 )
@@ -486,5 +512,49 @@ function PorCanal({ calc, canais }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+// Geral: cada produto com a sua posição em cada canal (a régua de cada canal é a dele) e o resumo por grupo
+function Geral({ calc, gruposCom, canaisComDados }) {
+  const grupos = gruposCom.map(g => ({ id: g.id, ...calc.grupos[g.id] }))
+  const ms = canaisComDados.map(c => calc.matrizes[c])
+  const valor = ms.reduce((t, m) => t + m.valor, 0), mc = ms.reduce((t, m) => t + m.mcTotal, 0)
+  const un = ms.reduce((t, m) => t + m.totalQtd, 0)
+  const produtos = new Set(ms.flatMap(m => m.linhas.map(l => l.chave))).size
+  const ordem = grupos.flatMap(g => g.canais)
+  const th = { padding: '8px 10px', textAlign: 'right', whiteSpace: 'nowrap' }, td = { padding: '7px 10px', textAlign: 'right', whiteSpace: 'nowrap' }
+  return (
+    <>
+      <div className="kpi-row">
+        <div className="kpi neutral"><div className="kpi-label">Produtos vendidos</div><div className="kpi-value">{produtos}</div><div className="kpi-detail">{fmt(un)} unidades</div></div>
+        <div className="kpi neutral"><div className="kpi-label">Venda</div><div className="kpi-value">{brl(valor, 0)}</div><div className="kpi-detail">{canaisComDados.length} {canaisComDados.length === 1 ? 'canal' : 'canais'}</div></div>
+        <div className="kpi ok"><div className="kpi-label">Margem de contribuição</div><div className="kpi-value">{brl(mc, 0)}</div><div className="kpi-detail">{valor > 0 ? pct(mc / valor) : '—'} da venda</div></div>
+        <div className="kpi neutral"><div className="kpi-label">Margem média por unidade</div><div className="kpi-value">{brl(un ? mc / un : 0)}</div><div className="kpi-detail">todos os canais</div></div>
+      </div>
+      <div className="card" style={{ overflowX: 'auto' }}>
+        <div style={{ padding: '12px 14px 4px', fontWeight: 700, fontSize: 14 }}>Por grupo de canais</div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <thead>
+            <tr style={{ background: 'var(--gray-50)', borderBottom: '2px solid var(--gray-200)' }}>
+              <th style={{ ...th, textAlign: 'left' }}>Grupo</th><th style={th}>Venda</th><th style={th}>Margem</th><th style={th}>% da venda</th>
+              <th style={th}>Margem/un.</th>{['estrela', 'burro', 'enigma', 'cao'].map(k => <th key={k} style={th}>{QUADRANTES[k].nome}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {grupos.map(g => (
+              <tr key={g.id} style={{ borderTop: '1px solid var(--gray-100)' }}>
+                <td style={{ ...td, textAlign: 'left' }}><b>{g.id}</b><div style={{ color: 'var(--gray-500)' }}>{g.canais.join(', ')}</div></td>
+                <td style={td}>{brl(g.m.valor, 0)}</td><td style={td}>{brl(g.m.mcTotal, 0)}</td>
+                <td style={td}>{g.m.valor > 0 ? pct(g.m.mcTotal / g.m.valor) : '—'}</td><td style={td}>{brl(g.m.mcMedia)}</td>
+                {['estrela', 'burro', 'enigma', 'cao'].map(k => <td key={k} style={td}>{g.m.linhas.filter(l => l.classe === k).length}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ padding: '6px 14px 12px', fontSize: 11, color: 'var(--gray-500)' }}>Classes contadas na matriz de cada grupo (o mesmo produto somado nos canais do grupo).</div>
+      </div>
+      <PorCanal calc={calc} canais={ordem} grupos={grupos} titulo="Posição de cada produto em cada canal" />
+    </>
   )
 }
