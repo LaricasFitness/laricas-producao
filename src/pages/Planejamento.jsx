@@ -1033,6 +1033,15 @@ export default function Planejamento({ onIrLogistica }) {
     {
       setCsvRaw(texto)
       const parsed = parsearCSV(texto)
+      // SKU do Bling com maiúsculas/minúsculas diferentes do cadastro (ex.: BITES_Doce_de_Leite × BITES_DOCE_DE_LEITE)
+      // vale como o mesmo produto: troca pelo código cadastrado.
+      const exatos = new Set(embalagens.map(e => e.codigo).filter(Boolean))
+      const semCaixa = new Map(embalagens.filter(e => e.codigo).map(e => [e.codigo.toUpperCase(), e.codigo]))
+      for (const p of parsed) {
+        if (exatos.has(p.sku) || conversoes[p.sku]) continue
+        const cad = semCaixa.get(String(p.sku).toUpperCase())
+        if (cad) p.sku = cad
+      }
       const novosBling = {}
       const novosCorreio = {} // { data: { sku: qtd } } — só pedidos Correio
       const resumoConv = {}   // { codigo: { vendidos, viraram } }
