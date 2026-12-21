@@ -940,13 +940,13 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 - Caixa ≥ R$ 290 mil no fim de mar.
 - Revenda ≥ R$ 20 mil/mês em mar.
 - Rebranding concluído (lançado na Páscoa).
-- Preparação sem carga na cozinha: ficha, custo e embalagem do bolo de pote e do pão de mel 60g testados em jan (mês mais fraco, produção ~75% do normal).
+- **Pão de mel 60g lançado no 1º tri (Lucas, 20/12):** ficha, custo e embalagem em jan; entra no cardápio de BK, ZN e Maringá em 01/03, junto com os ovos (já existe na BV). Se a embalagem nova não chegar, sai na atual e troca depois.
+- Bolo de pote: ficha, custo e embalagem testados em jan, sem carga na cozinha.
 
 **2º tri (abr–jun)**
 - Caixa ≥ R$ 265 mil no fim de jun.
 - Revenda ≥ R$ 30 mil/mês em jun.
 - Decisão de delivery (BK, ZN, Maringá) em abr.
-- **Lançamento do pão de mel 60g em abr** (já existe na BV como isca de entrada; entra nas outras lojas com a embalagem nova).
 - **Lançamento do bolo de pote em mai** (começo da baixa, quando o delivery mais precisa).
 - Premissas mantidas: embalagens novas R$ 20 mil (fev–mar).
 
@@ -957,7 +957,7 @@ Premissas: queima base sem mudanças −15 (jan–fev), −12 (mar–abr), −18
 | Fev | Páscoa: pré-venda no ar e ≥ 375 ovos vendidos (15% da meta) | Rebranding: site e materiais prontos para o lançamento | Revenda ≥ R$ 18 mil |
 | Mar | 2.500 ovos, ≥ 90% até 28/03 | Rebranding lançado (concluído) | Revenda ≥ R$ 20 mil |
 - Acompanhar todo mês, fora das 3 metas: saldo de caixa (jan ≥ 190, fev ≥ 170, mar ≥ 290 mil).
-- Em jan, sem carga na cozinha: ficha, custo e embalagem do pão de mel 60g e do bolo de pote.
+- Pão de mel 60g: ficha, custo e embalagem até 30/01; no cardápio de todas as lojas em 01/03. Bolo de pote: ficha e custo em jan.
 
 ### Comissão da Nathalia — final (20/12/2026)
 - Regras aprovadas: conta nova vira carteira depois de 12 meses; comissão sobre o recebido; base revista em jan/2028.
@@ -1010,7 +1010,15 @@ Placar acumulado (meta): 28/02 ≥ 375 (15%) · 14/03 ≥ 700 · 21/03 ≥ 1.500
 | até 06/02 | Site com a identidade nova (home de presentes + monte sua caixa, já rascunhados), Instagram e lojas do iFood/99/Keeta prontos para virar | Nathalia + DUAS (+ Claude no tema da Shopify) |
 | até 06/02 | Conteúdo de lançamento gravado | Giselle |
 | 11/02 | Virada: site, redes, delivery e aviso para os clientes de revenda | Nathalia |
-| mar | Embalagens novas chegando; troca nos outros produtos (pão de mel 60g já sai com a nova em abr) | Virginia |
+| mar | Embalagens novas chegando; troca nos outros produtos | Virginia |
+
+### Pão de mel 60g no delivery (1º tri)
+| Quando | Ação | Quem |
+|---|---|---|
+| até 30/01 | Ficha, custo e preço (isca de 19,90 como na BV) e embalagem definidos | Lucas + Teciane |
+| até 20/02 | Cadastro no iFood/99/Keeta de BK, ZN e Maringá com foto da identidade nova | Nathalia |
+| 01/03 | No cardápio das 4 lojas, junto com os ovos | Virginia (produção) + Nathalia |
+| mar | Acompanhar vendas por loja (meta: ~10% das unidades de cada loja, como na BV) | Lucas |
 
 ### Meta 3 — Revenda ≥ R$ 22 mil/mês em março (hoje ~14 mil)
 | Quando | Ação | Quem |
