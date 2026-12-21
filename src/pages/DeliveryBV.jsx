@@ -4,6 +4,7 @@ import { RefreshCw, Save, AlertTriangle, Check, Trash2, Download } from 'lucide-
 import { ocultoSazonal } from '../lib/sazonal'
 import { baixarXlsx } from '../lib/xlsx'
 import { CATEGORIAS_BASE } from '../lib/categorias'
+import { Reposicao, LotesPerdas } from './DeliveryReposicao'
 
 // Logística › Delivery BV: contagem diária do estoque do delivery da Bela Vista
 // (substitui a planilha "Controle Delivery" + o print no grupo).
@@ -99,10 +100,10 @@ export default function DeliveryBV() {
       setPrevisao(mapPrev); setProdutos(lista); setCustos(mapCusto); setContagens(conts)
       const ultima = conts[0]?.data || null
       setDataSel(s => s || ultima)
-      setAba(a => a || (ultima === hojeISO() ? 'situacao' : 'contar'))
+      setAba(a => a || 'reposicao')
     } catch (e) {
       setErro(e.message || String(e))
-      setAba(a => a || 'contar')
+      setAba(a => a || 'reposicao')
     }
     setLoading(false)
   }
@@ -115,13 +116,17 @@ export default function DeliveryBV() {
   return (
     <>
       <div className="tabs" style={{ marginBottom: 0 }}>
+        <button className={`tab${aba === 'reposicao' ? ' active' : ''}`} onClick={() => setAba('reposicao')}>🧊 Reposição</button>
+        <button className={`tab${aba === 'lotes' ? ' active' : ''}`} onClick={() => setAba('lotes')}>⏳ Lotes e perdas</button>
         <button className={`tab${aba === 'contar' ? ' active' : ''}`} onClick={() => setAba('contar')}>✍️ Contagem</button>
         <button className={`tab${aba === 'situacao' ? ' active' : ''}`} onClick={() => setAba('situacao')}>📊 Situação</button>
         <button className={`tab${aba === 'consumo' ? ' active' : ''}`} onClick={() => setAba('consumo')}>📉 Consumo</button>
         <button className={`tab${aba === 'historico' ? ' active' : ''}`} onClick={() => setAba('historico')}>📋 Histórico</button>
       </div>
-      {erro && <div className="alert-banner danger"><AlertTriangle size={16} /> {erro}</div>}
+      {erro && !['reposicao', 'lotes'].includes(aba) && <div className="alert-banner danger"><AlertTriangle size={16} /> {erro}</div>}
 
+      {aba === 'reposicao' && <Reposicao custos={custos} />}
+      {aba === 'lotes' && <LotesPerdas custos={custos} />}
       {aba === 'contar' && <Contagem produtos={produtos} contagens={contagens} custos={custos} demandaDe={demandaDe}
         onSalvo={data => { setDataSel(data); setAba('situacao'); load() }} />}
       {aba === 'situacao' && <Situacao data={dataSel} setData={setDataSel} contagens={contagens} produtos={produtos}

@@ -119,9 +119,14 @@ export const TAREFAS = [
     },
   },
   {
-    id: 'logistica_delivery', area: 'logistica', titulo: 'Contagem do Delivery BV', quando: 'Segunda a sexta (dias trabalhados)',
+    id: 'logistica_delivery', area: 'logistica', titulo: 'Reposição do Delivery BV (19h–21h)', quando: 'Segunda a sexta (dias trabalhados)',
     ir: ['logistica', 'delivery'], instancias: diaria(),
     async verificar(ref) {
+      const { data: reps, error } = await supabase.from('delivery_reposicoes').select('registrado_por, concluida_em, conferencia').eq('data', ref)
+      if (!error && reps?.length) {
+        const r = reps[0]
+        return { feito: true, detalhe: r.conferencia ? 'Reposição com conferência' : 'Reposição feita', ...quemQuando(reps, 'registrado_por', 'concluida_em') }
+      }
       const { data } = await supabase.from('delivery_contagens').select('registrado_por, criado_em').eq('data', ref)
       const n = (data || []).length
       return { feito: n > 0, detalhe: n ? `${n} produto(s) contado(s)` : 'Contagem do dia não lançada', ...quemQuando(data, 'registrado_por', 'criado_em') }
