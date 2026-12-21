@@ -184,7 +184,7 @@ function ModalEmb({ emb, onClose, onSaved }) {
             </div>
             <span style={{ fontSize: 11, color: 'var(--gray-400)' }}>
               Para produto montado com outro: no planejamento, cada venda dele vira essa quantidade do produto escolhido
-              (fração arredonda para cima por dia). Ex.: Lets Poke Bites 45g = 1,5 MINI Doce de Leite.
+              (fração arredonda para cima por dia). Ex.: Lets Poke Bites 45g = 6 BITES Doce de Leite.
             </span>
           </div>
           <div style={{ background: 'var(--gray-50)', border: '1px solid var(--gray-200)', borderRadius: 8, padding: 14 }}>

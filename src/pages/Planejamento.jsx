@@ -978,7 +978,7 @@ export default function Planejamento({ onIrLogistica }) {
   const [novoExtra, setNovoExtra] = useState({ nome: '', cat: ORDEM_CATS[0], qtd: '', data: '' })
   const [sugestoes, setSugestoes] = useState([])
   const [sugestoesCadastrando, setSugestoeCadastrando] = useState(null) // [{id, sku, nome, qtd, data, cat, confirmado}]
-  // Produto que é montado com outro (ex.: Lets Poke Bites = 1,5 MINI Doce de Leite):
+  // Produto que é montado com outro (ex.: Lets Poke = 6 BITES Doce de Leite):
   // { codigo: { para, fator, nome, nomePara } } — vem de embalagens.planejar_como/planejar_fator
   const [conversoes, setConversoes] = useState({})
   const [convertidos, setConvertidos] = useState([]) // resumo da última importação
@@ -1047,7 +1047,7 @@ export default function Planejamento({ onIrLogistica }) {
       const resumoConv = {}   // { codigo: { vendidos, viraram } }
       for (const { sku, qtd, data, transportadora, servico } of parsed) {
         if (!novosBling[data]) novosBling[data] = {}
-        // Produção planeja o item base (ex.: Lets Poke → MINI × 1,5); o Correio
+        // Produção planeja o item base (ex.: Lets Poke → BITES × 6); o Correio
         // continua com o produto vendido, que é o que vai na caixa.
         const conv = conversoes[sku]
         const skuProd = conv ? conv.para : sku
