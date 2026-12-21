@@ -14,13 +14,13 @@ import { custoCanal, marketingCanal } from './dre'
 // O valor gravado é sempre o preço cheio × quantidade (antes de cupons e promoções): o desconto entra no
 // custo do canal, que sai da DRE por canal (promoções + taxas + marketing da plataforma ÷ vendas).
 
-export const CANAIS_CARDAPIO = ['Revenda', 'iFood', '99 Food', 'Keeta', 'Site', 'Clube', 'Mercado Livre', 'Venda Direta', 'Ativação']
+export const CANAIS_CARDAPIO = ['Revenda', 'iFood', '99 Food', 'Keeta', 'Site', 'Clube', 'Mercado Livre', 'Venda Direta', 'Balcão', 'Ativação']
 // Grupos de canais com preço e custo parecidos: a régua da matriz é calculada dentro de cada grupo
 export const GRUPOS_CARDAPIO = [
   { id: 'Revenda',  canais: ['Revenda'] },
   { id: 'Delivery', canais: ['iFood', '99 Food', 'Keeta'] },
   { id: 'Varejo',   canais: ['Site', 'Clube', 'Mercado Livre'] },
-  { id: 'Direto',   canais: ['Venda Direta', 'Ativação'] },
+  { id: 'Direto',   canais: ['Venda Direta', 'Balcão', 'Ativação'] },
 ]
 export const grupoDoCanal = c => GRUPOS_CARDAPIO.find(g => g.canais.includes(c))?.id || null
 export const CANAIS_SAIPOS = ['iFood', '99 Food', 'Keeta']

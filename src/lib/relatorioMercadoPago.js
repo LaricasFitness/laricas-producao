@@ -78,6 +78,16 @@ export async function lerVendasMercadoPagoXlsx(dados) {
 
 // cab: códigos das colunas do relatório (date_created, status, ...); linhas: valores na mesma ordem.
 // Usado pelo .csv e pela planilha .xlsx (lerVendasMercadoPagoXlsx, que monta as mesmas colunas).
+// Canal de uma venda do Mercado Pago: só maquininha (Point) e código QR do caixa contam (origem null = .csv, sem a coluna).
+// Ativação: loja ou caixa "Ativação", ou a Loja num dia de ATIVACAO_NA_LOJA; Balcão: a Loja (caixa DECK 03) desde BALCAO_DESDE.
+export function canalDaVendaMP({ loja, caixa = '', origem = null, dia, mes }) {
+  if (origem != null && !['POINT', 'INSTORE'].includes(origem)) return null
+  const ehLoja = /^loja$/i.test(loja)
+  if (/^ativa[cç][aã]o$/i.test(loja) || /^ativa[cç][aã]o$/i.test(caixa) || (ehLoja && ATIVACAO_NA_LOJA.includes(dia))) return 'Ativação'
+  if (ehLoja && mes >= BALCAO_DESDE) return 'Balcão'
+  return null
+}
+
 export function agruparVendasMP(cab, linhas) {
   const col = k => cab.indexOf(k)
   const ix = { data: col('date_created'), status: col('status'), valor: col('transaction_amount'), tarifa: col('mercadopago_fee'),
@@ -100,11 +110,7 @@ export function agruparVendasMP(cab, linhas) {
     // Na planilha .xlsx: só maquininha (Point) e código QR do caixa contam. A loja "Geral" tem o caixa "Ativação";
     // a loja "Loja" tem o caixa "DECK 03". No .csv a coluna de loja já traz "Ativação" ou "Loja".
     const caixa = ix.caixa >= 0 ? String(r[ix.caixa] || '').trim() : ''
-    const naMaquininha = ix.origem < 0 || ['POINT', 'INSTORE'].includes(String(r[ix.origem] || '').trim())
-    const ehAtivacao = /^ativa[cç][aã]o$/i.test(loja) || /^ativa[cç][aã]o$/i.test(caixa)
-    const ehLoja = /^loja$/i.test(loja)
-    if (naMaquininha && (ehAtivacao || (ehLoja && ATIVACAO_NA_LOJA.includes(dia)))) canal = 'Ativação'
-    else if (naMaquininha && ehLoja && mes >= BALCAO_DESDE) canal = 'Balcão'
+    canal = canalDaVendaMP({ loja, caixa, origem: ix.origem < 0 ? null : String(r[ix.origem] || '').trim(), dia, mes })
     const valor = num(r[ix.valor])
     // tarifas e descontos vêm com sinal negativo no relatório: no lançamento ficam positivos
     const pos = i => i >= 0 ? Math.abs(num(r[i])) : 0
@@ -144,4 +150,62 @@ export function agruparVendasMP(cab, linhas) {
   })
   return { meses, fora: Object.fromEntries(Object.entries(fora).map(([k, v]) => [k, r2(v)])),
     taxasFora: Object.fromEntries(Object.entries(taxasFora).map(([k, v]) => [k, r2(v)])) }
+}
+
+// Itens vendidos na maquininha (Ativação e Balcão) para a engenharia de cardápio, a partir da mesma planilha de
+// Vendas (.xlsx). Venda de um item: "Descrição do item" + "Variação" e o valor em Recebimento. "Pacote de N
+// produtos": os itens vêm nas linhas de baixo (sem número da transação), cada uma com o valor já com o desconto do pacote.
+// Só vendas aprovadas. Devolve { inicio, fim, meses: { 'AAAA-MM': { 'Ativação': [{ item, qtd, valor }], 'Balcão': [...] } } }.
+export async function lerItensMercadoPago(dados) {
+  const [aba] = await lerXlsx(dados)
+  const linhas = aba?.linhas || []
+  const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim()
+  const h = linhas.findIndex(l => (l || []).some(c => /^n[uú]mero da transa[cç][aã]o$/i.test(txt(c))))
+  if (h < 0) throw new Error('Não reconheci o arquivo: esperava a planilha de Vendas do Mercado Pago (Vendas › Baixar, .xlsx).')
+  const cabX = linhas[h].map(txt)
+  const c = re => cabX.findIndex(x => re.test(x))
+  const ix = { id: c(/^n[uú]mero da transa/i), data: c(/^data da transa/i), estado: c(/^estado$/i), valor: c(/^recebimento$/i),
+    ferramenta: c(/^ferramenta de pagamento$/i), desc: c(/^descri[cç][aã]o do item$/i), variacao: c(/^varia[cç][aã]o$/i),
+    qtd: c(/^quantidade$/i), loja: c(/^loja$/i), caixa: c(/^caixa$/i) }
+  if (Object.values(ix).some(i => i < 0)) throw new Error('Planilha de Vendas do Mercado Pago sem as colunas dos itens (Descrição do item, Variação, Quantidade).')
+  const titulo = linhas.slice(0, h).flat().map(txt).join(' ')
+  const per = titulo.match(/de (\d{1,2}) (\w{3})\w* (\d{4}) a (\d{1,2}) (\w{3})\w* (\d{4})/i)
+  if (!per) throw new Error('Planilha de Vendas do Mercado Pago: não achei o período no título (ex.: "Vendas de 1 dez 2026 a 31 dez 2026").')
+  const iso = (d, m, a) => `${a}-${String(mesPt(m)).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  const inicio = iso(per[1], per[2], per[3]), fim = iso(per[4], per[5], per[6])
+  const anoDo = m => (per[3] === per[6] || m >= mesPt(per[2]) ? +per[3] : +per[6])
+  const num = v => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.'))) || 0
+  const meses = {}, vistas = new Set()
+  const somar = (mes, canal, l) => {
+    const desc = txt(l[ix.desc]), varia = txt(l[ix.variacao])
+    if (!desc) return
+    const item = varia ? `${desc} - ${varia}` : desc
+    const lista = ((meses[mes] ||= {})[canal] ||= [])
+    let x = lista.find(i => i.item === item)
+    if (!x) lista.push(x = { item, qtd: 0, valor: 0 })
+    x.qtd += num(l[ix.qtd]) || 1
+    x.valor = r2(x.valor + num(l[ix.valor]))
+  }
+  let atual = null   // venda de cima (as linhas de item do pacote vêm logo abaixo dela)
+  for (const l of linhas.slice(h + 1)) {
+    if (!l) continue
+    if (txt(l[ix.id])) {
+      atual = null
+      const id = txt(l[ix.id])
+      if (vistas.has(id)) continue
+      vistas.add(id)
+      if (!/aprovad/i.test(txt(l[ix.estado]))) continue
+      const d = txt(l[ix.data]).match(/^(\d{1,2}) (\w{3})/)
+      const m = d && mesPt(d[2])
+      if (!m) continue
+      const mes = `${anoDo(m)}-${String(m).padStart(2, '0')}`, dia = `${mes}-${d[1].padStart(2, '0')}`
+      const ferr = txt(l[ix.ferramenta])
+      const origem = /^point$/i.test(ferr) ? 'POINT' : /c[oó]digo qr/i.test(ferr) ? 'INSTORE' : ferr
+      const canal = canalDaVendaMP({ loja: txt(l[ix.loja]), caixa: txt(l[ix.caixa]), origem, dia, mes })
+      if (!canal) continue
+      if (/^pacote de/i.test(txt(l[ix.desc]))) atual = { mes, canal }
+      else somar(mes, canal, l)
+    } else if (atual) somar(atual.mes, atual.canal, l)
+  }
+  return { inicio, fim, meses }
 }

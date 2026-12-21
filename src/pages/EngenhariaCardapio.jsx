@@ -6,6 +6,7 @@ import {
   composicaoItem, cmvDaComposicao, custoDosCanais, montarMatriz, consolidar,
 } from '../lib/cardapio'
 import { lerDetalhesBling } from '../lib/canaisBling'
+import { lerItensMercadoPago } from '../lib/relatorioMercadoPago'
 
 // Custos › Engenharia de cardápio: matriz de Smith & Kasavana (popularidade × margem de contribuição)
 // por canal e consolidada. Regras em src/lib/cardapio.js.
@@ -64,7 +65,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
   const [msg, setMsg] = useState(null)
   const [ocupado, setOcupado] = useState('')
   const [canalArquivo, setCanalArquivo] = useState('iFood')
-  const input = useRef()
+  const input = useRef(), inputMP = useRef()
 
   // Meses com vendas e cadastro (uma vez)
   useEffect(() => {
@@ -117,6 +118,35 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       if (r.mes !== mes) setMes(r.mes); else await carregar(r.mes)
       setGrupo('Delivery'); setSub(canalArquivo)
     } catch (err) { setMsg({ tipo: 'danger', txt: err.message || String(err) }) }
+    setOcupado('')
+  }
+
+  // ── Mercado Pago (maquininha): Ativação e Balcão ──
+  async function escolherMP(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setMsg(null); setOcupado('Lendo a planilha do Mercado Pago…')
+    try {
+      const r = await lerItensMercadoPago(await f.arrayBuffer())
+      const ms = Object.keys(r.meses).sort()
+      if (!ms.length) throw new Error('nenhuma venda aprovada da maquininha (Ativação ou Balcão) na planilha.')
+      // grava só um mês: o da tela, se a planilha tiver; senão o último dela
+      const alvo = ms.includes(mes) ? mes : ms[ms.length - 1]
+      const ult = new Date(Date.UTC(+alvo.slice(0, 4), +alvo.slice(5, 7), 0)).toISOString().slice(0, 10)
+      const de = r.inicio > alvo + '-01' ? r.inicio : alvo + '-01', ate = r.fim < ult ? r.fim : ult
+      const periodo = `${dataCurta(de)} a ${dataCurta(ate)}`
+      const partes = []
+      for (const canal of ['Ativação', 'Balcão']) {
+        const itens = r.meses[alvo][canal] || []
+        await gravarVendas(alvo, canal, itens, 'mercadopago', periodo)
+        if (itens.length) partes.push(`${canal}: ${itens.length} itens, ${fmt(itens.reduce((t, i) => t + i.qtd, 0))} un., ${brl(itens.reduce((t, i) => t + i.valor, 0))}`)
+      }
+      setMsg({ tipo: 'ok', txt: `Mercado Pago · ${rotuloMes(alvo)} (${periodo}): ${partes.join('; ') || 'sem vendas da maquininha'}.` })
+      await atualizarMeses()
+      if (alvo !== mes) setMes(alvo); else await carregar(alvo)
+      setGrupo('Direto'); setSub('')
+    } catch (err) { setMsg({ tipo: 'danger', txt: `Mercado Pago: ${err.message || err}` }) }
     setOcupado('')
   }
 
@@ -195,7 +225,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       if (cs.length > 1) mg.semCusto = cs.flatMap(c => matrizes[c].semCusto)
       grupos[g.id] = { m: mg, canais: cs }
     }
-    const periodo = Object.fromEntries(vendas.map(v => [v.canal, `${v.fonte === 'saipos' ? 'Saipos' : v.fonte === 'shopify' ? 'Shopify' : 'Bling'} · ${v.periodo || ''}`]))
+    const periodo = Object.fromEntries(vendas.map(v => [v.canal, `${{ saipos: 'Saipos', shopify: 'Shopify', mercadopago: 'Mercado Pago' }[v.fonte] || 'Bling'} · ${v.periodo || ''}`]))
     return { matrizes, grupos, regras, periodo }
   }, [data, vendas, dre, embs, mes, cmvDe])
 
@@ -230,6 +260,10 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
           </button>
           <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={escolherArquivo} style={{ display: 'none' }} />
         </div>
+        <button className="btn btn-ghost btn-sm" disabled={!!ocupado || semTabela} onClick={() => inputMP.current?.click()} title="Mercado Pago › Vendas › Baixar (.xlsx): itens da maquininha da Ativação e do Balcão (DECK 03)">
+          <Upload size={13} /> Enviar vendas do Mercado Pago (Ativação e Balcão)
+        </button>
+        <input ref={inputMP} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={escolherMP} style={{ display: 'none' }} />
         <button className="btn btn-ghost btn-sm" disabled={!!ocupado || semTabela} onClick={buscarSite}><ShoppingBag size={13} /> Buscar site (Shopify)</button>
         <button className="btn btn-ghost btn-sm" disabled={!!ocupado || semTabela} onClick={buscarBling}><Package size={13} /> Buscar Clube, Mercado Livre, Revenda e Venda Direta (Bling)</button>
         {ocupado && <span style={{ fontSize: 12, color: 'var(--gray-500)', display: 'flex', alignItems: 'center', gap: 6 }}><RefreshCw size={13} className="spin" /> {ocupado}</span>}
@@ -242,7 +276,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
         <div className="card card-pad" style={{ color: 'var(--gray-500)', fontSize: 13, lineHeight: 1.6 }}>
           Nenhuma venda por item em {rotuloMes(mes)}. Na Saipos, abra <b>Relatórios › Itens vendidos</b>, escolha o mês,
           filtre <b>Canal/Origem da venda</b> (iFood, 99 Food ou Keeta), clique em Buscar e em Exportar Excel; aqui, escolha o
-          mesmo canal e envie o arquivo. Site, Clube, Mercado Livre, Revenda e Venda Direta vêm pelos botões da Shopify e do Bling.
+          mesmo canal e envie o arquivo. Site, Clube, Mercado Livre, Revenda e Venda Direta vêm pelos botões da Shopify e do Bling; Ativação e Balcão, pela planilha de Vendas do Mercado Pago.
           {mesesCom.length > 0 && <> Meses com dados: {mesesCom.map(x => <button key={x} className="btn btn-ghost btn-sm" style={{ marginLeft: 6 }} onClick={() => setMes(x)}>{rotuloMes(x)}</button>)}</>}
         </div>
       ) : (
@@ -364,14 +398,26 @@ function Grafico({ m }) {
   const tx = passo(xMax, 6), ty = passo(yMax - yMin, 6)
   const ticksX = []; for (let v = 0; v <= xMax + 1e-9; v += tx) ticksX.push(v)
   const ticksY = []; for (let v = Math.ceil(yMin / ty) * ty; v <= yMax + 1e-9; v += ty) ticksY.push(v)
-  // rótulos diretos: os 6 que mais deixam margem, sem encavalar
-  const postos = []
-  const rotulos = [...ls].sort((a, b) => b.mcTotal - a.mcTotal).slice(0, 6).filter(l => {
-    const px = x(l.mix), py = y(l.mc)
-    if (postos.some(([qx, qy]) => Math.abs(qx - px) < 120 && Math.abs(qy - py) < 14)) return false
-    postos.push([px, py]); return true
-  })
+  // rótulos diretos: os 6 que mais deixam margem. Cada um tenta direita, esquerda, acima e abaixo do ponto e fica
+  // na primeira posição que não cobre outro rótulo nem outro ponto e cabe na área do gráfico; se nenhuma, fica sem.
   const curto = s => s.length > 26 ? s.slice(0, 25) + '…' : s
+  const pontos = ls.map(l => [x(l.mix), y(l.mc)])
+  const caixas = []
+  const cruza = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+  const rotulos = []
+  for (const l of [...ls].sort((a, b) => b.mcTotal - a.mcTotal).slice(0, 6)) {
+    const px = x(l.mix), py = y(l.mc), w = curto(l.rotulo).length * 6.2
+    const opcoes = [
+      { x: px + 9, y: py + 4, a: 'start', c: [px + 8, py - 8, px + 10 + w, py + 7] },
+      { x: px - 9, y: py + 4, a: 'end', c: [px - 10 - w, py - 8, px - 8, py + 7] },
+      { x: px, y: py - 11, a: 'middle', c: [px - w / 2, py - 22, px + w / 2, py - 7] },
+      { x: px, y: py + 19, a: 'middle', c: [px - w / 2, py + 7, px + w / 2, py + 22] },
+    ]
+    const ok = opcoes.find(o => o.c[0] >= P.l && o.c[2] <= W - P.r && o.c[1] >= P.t && o.c[3] <= H - P.b
+      && !caixas.some(c => cruza(c, o.c))
+      && !pontos.some(([qx, qy]) => cruza([qx - 6, qy - 6, qx + 6, qy + 6], o.c)))
+    if (ok) { caixas.push(ok.c); rotulos.push({ l, ...ok }) }
+  }
   const cx = x(m.corteMix), cy = y(m.mcMedia)
   const canto = { fontSize: 12, fontWeight: 700, fill: 'var(--gray-400)' }
   return (
@@ -401,10 +447,9 @@ function Grafico({ m }) {
             <circle cx={x(l.mix)} cy={y(l.mc)} r={hover === l ? 7 : 5.5} fill="var(--framboesa)" stroke="#fff" strokeWidth="2" opacity={hover && hover !== l ? 0.45 : 1} />
           </g>
         ))}
-        {rotulos.map((l, i) => {
-          const px = x(l.mix), dir = px > W - 200 ? -1 : 1
-          return <text key={'r' + i} x={px + dir * 9} y={y(l.mc) + 4} textAnchor={dir > 0 ? 'start' : 'end'} fontSize="11" fill="var(--gray-700)" style={{ pointerEvents: 'none' }}>{curto(l.rotulo)}</text>
-        })}
+        {rotulos.map((r, i) => (
+          <text key={'r' + i} x={r.x} y={r.y} textAnchor={r.a} fontSize="11" fill="var(--gray-700)" style={{ pointerEvents: 'none' }}>{curto(r.l.rotulo)}</text>
+        ))}
       </svg>
       {hover && (
         <div style={{ position: 'absolute', left: `${(x(hover.mix) / W) * 100}%`, top: `${(y(hover.mc) / H) * 100}%`, transform: `translate(${x(hover.mix) > W * 0.6 ? 'calc(-100% - 12px)' : '12px'}, -50%)`,
