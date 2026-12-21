@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 import { RefreshCw, Upload, ShoppingBag, Package } from 'lucide-react'
 import {
   CANAIS_CARDAPIO, CANAIS_SAIPOS, GRUPOS_CARDAPIO, QUADRANTES, lerItensCardapio, itensDaShopify, itensDoBling, canalDaLoja,
-  composicaoItem, cmvDaComposicao, custoDosCanais, montarMatriz, consolidar, ehEmbalagem, custoDosBites, custoRevendaItem,
+  composicaoItem, cmvDaComposicao, custoDosCanais, montarMatriz, consolidar, ehEmbalagem, custoRevendaItem,
 } from '../lib/cardapio'
 import { lerDetalhesBling } from '../lib/canaisBling'
 import { lerItensMercadoPago } from '../lib/relatorioMercadoPago'
@@ -197,7 +197,6 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
     for (const p of data.produtos || []) if (p.cmvTotal > 0) cmvSku[p.emb.codigo.toUpperCase()] = cmvDe(p)
     const nomes = { ...embs }
     for (const p of data.produtos || []) nomes[p.emb.codigo.toUpperCase()] = { ...(nomes[p.emb.codigo.toUpperCase()] || {}), codigo: p.emb.codigo, nome: p.emb.nome }
-    custoDosBites(cmvSku, nomes)
     const custoDRE = custoDosCanais(dre, mes || mesHoje())
     const canaisCC = Object.fromEntries((data.canais || []).map(c => [c.id, c]))
     const regraCanal = c => {
@@ -354,7 +353,7 @@ function Matriz({ m, canais, calc, incluirOverhead }) {
           Linha vertical: popularidade alta a partir de {pct(m.corteMix, 1)} das unidades (70% da participação média de {m.linhas.length} itens).
           Linha horizontal: margem média de {brl(m.mcMedia)} por unidade.
           {todos ? ` Consolidado: o mesmo produto somado em ${lista(canais)}, cada um com o custo do seu canal.` : regra && ` Custo do ${canal}: ${pct(regra.pct)} da venda (promoções + taxas + marketing da plataforma; ${regra.origem}) e imposto de ${pct(regra.imposto, 0)}.`}
-          {' '}CMV {incluirOverhead ? 'total (com overhead)' : 'direto'} da ficha; kits e duplas usam a média dos sabores; BITES = 1/4 do MINI do mesmo sabor; Wafer pelo custo de compra. Sacolas e embalagens ficam fora.
+          {' '}CMV {incluirOverhead ? 'total (com overhead)' : 'direto'} da ficha; kits e duplas usam a média dos sabores; Wafer pelo custo de compra. Sacolas e embalagens ficam fora.
         </div>
       </div>
 
