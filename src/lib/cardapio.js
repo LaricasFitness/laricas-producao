@@ -169,6 +169,38 @@ export function composicaoItem(item, sku, embs = {}) {
 
 // CMV de um item: soma das partes. cmvSku: { CODIGO_MAIUSCULO: custo por unidade }.
 // Família = média simples dos sabores com custo. Devolve null se alguma parte não tem custo.
+// Sacolas e embalagens vendidas junto (presente) não são produto do cardápio: ficam fora da matriz
+export const ehEmbalagem = v => /sacola|embalagem/i.test(`${v.item || ''} ${v.sku || ''}`)
+
+// BITES sem ficha: custo = 1/4 do MINI Pão de Mel do mesmo sabor (pelo nome: "BITES Pão de Mel de Avelã" →
+// "MINI Pão de Mel de Avelã Trufado"; havendo mais de um MINI, o de nome mais curto). Completa cmvSku.
+export function custoDosBites(cmvSku, nomes) {
+  const base = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+  const minis = Object.values(nomes).filter(e => /^MINI_PM_/i.test(e.codigo || '') && cmvSku[e.codigo.toUpperCase()] > 0)
+  for (const e of Object.values(nomes)) {
+    const k = String(e.codigo || '').toUpperCase()
+    if (!/^BITES_/.test(k) || cmvSku[k] > 0) continue
+    const sabor = base(e.nome).replace(/^bites\s+/, '')
+    const m = minis.filter(x => base(x.nome).replace(/^mini\s+/, '').startsWith(sabor)).sort((a, b) => a.nome.length - b.nome.length)[0]
+    if (m) cmvSku[k] = cmvSku[m.codigo.toUpperCase()] / 4
+  }
+  return cmvSku
+}
+
+// Mercadoria para revenda (Wafer): custo de compra do estoque (materias_primas, categoria de revenda) × unidades.
+// Códigos do Bling pela configuração de revenda (revendaDoCodigo); nomes da maquininha: "Caixa Wafer" = 12, "Unidade Wafer" = 1.
+// Devolve { chave, rotulo, cmv } ou null.
+export function custoRevendaItem(rev, revendaDoCodigo, v) {
+  if (!rev?.itens?.length) return null
+  let r = revendaDoCodigo(rev, v.sku) || revendaDoCodigo(rev, v.item)
+  if (!r && /wafer/i.test(v.item || '')) {
+    const un = /caixa|\(12 ?un\)|display/i.test(v.item) ? 12 : 1
+    r = { item: rev.itens[0], un, custoUnit: un * (+rev.itens[0].custo_unitario || 0) }
+  }
+  if (!r || !(r.custoUnit > 0)) return null
+  return { chave: `revenda:${r.item.id}:${r.un}`, rotulo: r.un > 1 ? `${r.item.nome} (caixa com ${r.un})` : `${r.item.nome} (unidade)`, cmv: r.custoUnit }
+}
+
 export function cmvDaComposicao(comp, cmvSku) {
   if (!comp) return null
   let total = 0

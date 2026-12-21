@@ -3,10 +3,11 @@ import { supabase } from '../supabase'
 import { RefreshCw, Upload, ShoppingBag, Package } from 'lucide-react'
 import {
   CANAIS_CARDAPIO, CANAIS_SAIPOS, GRUPOS_CARDAPIO, QUADRANTES, lerItensCardapio, itensDaShopify, itensDoBling, canalDaLoja,
-  composicaoItem, cmvDaComposicao, custoDosCanais, montarMatriz, consolidar,
+  composicaoItem, cmvDaComposicao, custoDosCanais, montarMatriz, consolidar, ehEmbalagem, custoDosBites, custoRevendaItem,
 } from '../lib/cardapio'
 import { lerDetalhesBling } from '../lib/canaisBling'
 import { lerItensMercadoPago } from '../lib/relatorioMercadoPago'
+import { carregarRevenda, revendaDoCodigo } from '../lib/dreLaricas'
 
 // Custos › Engenharia de cardápio: matriz de Smith & Kasavana (popularidade × margem de contribuição)
 // por canal e consolidada. Regras em src/lib/cardapio.js.
@@ -60,6 +61,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
   const [mesesCom, setMesesCom] = useState([])
   const [dre, setDre] = useState([])
   const [embs, setEmbs] = useState({})
+  const [rev, setRev] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [semTabela, setSemTabela] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -79,6 +81,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
       setMesesCom(lista)
       setMes(m => m || lista[0] || mesHoje())
       setEmbs(Object.fromEntries((es || []).filter(e => e.codigo).map(e => [e.codigo.toUpperCase(), e])))
+      setRev(await carregarRevenda().catch(() => null))
     })()
   }, [])
 
@@ -194,6 +197,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
     for (const p of data.produtos || []) if (p.cmvTotal > 0) cmvSku[p.emb.codigo.toUpperCase()] = cmvDe(p)
     const nomes = { ...embs }
     for (const p of data.produtos || []) nomes[p.emb.codigo.toUpperCase()] = { ...(nomes[p.emb.codigo.toUpperCase()] || {}), codigo: p.emb.codigo, nome: p.emb.nome }
+    custoDosBites(cmvSku, nomes)
     const custoDRE = custoDosCanais(dre, mes || mesHoje())
     const canaisCC = Object.fromEntries((data.canais || []).map(c => [c.id, c]))
     const regraCanal = c => {
@@ -206,12 +210,17 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
     }
     const porCanal = {}, regras = {}
     for (const v of vendas) {
+      if (ehEmbalagem(v)) continue
       const regra = regras[v.canal] ||= regraCanal(v.canal)
       const comp = composicaoItem(v.item, v.sku, nomes)
+      let cmv = cmvDaComposicao(comp, cmvSku), chave = comp?.chave || `item:${v.item}`, rotulo = comp?.rotulo || v.item
+      if (!(cmv > 0)) {
+        const r = custoRevendaItem(rev, revendaDoCodigo, v)
+        if (r) ({ cmv, chave, rotulo } = r)
+      }
       ;(porCanal[v.canal] ||= []).push({
         canal: v.canal, item: v.item, qtd: +v.qtd, valor: +v.valor,
-        chave: comp?.chave || `item:${v.item}`, rotulo: comp?.rotulo || v.item, comp,
-        cmv: cmvDaComposicao(comp, cmvSku), pctCanal: regra.pct, imposto: regra.imposto,
+        chave, rotulo, comp, cmv, pctCanal: regra.pct, imposto: regra.imposto,
       })
     }
     const matrizes = Object.fromEntries(Object.entries(porCanal).map(([c, its]) => [c, montarMatriz(its)]))
@@ -227,7 +236,7 @@ export default function EngenhariaCardapio({ data, cmvDe, incluirOverhead }) {
     }
     const periodo = Object.fromEntries(vendas.map(v => [v.canal, `${{ saipos: 'Saipos', shopify: 'Shopify', mercadopago: 'Mercado Pago' }[v.fonte] || 'Bling'} · ${v.periodo || ''}`]))
     return { matrizes, grupos, regras, periodo }
-  }, [data, vendas, dre, embs, mes, cmvDe])
+  }, [data, vendas, dre, embs, rev, mes, cmvDe])
 
   const canaisComDados = CANAIS_CARDAPIO.filter(c => calc?.matrizes[c])
   const gruposCom = GRUPOS_CARDAPIO.filter(g => calc?.grupos[g.id])
@@ -345,7 +354,7 @@ function Matriz({ m, canais, calc, incluirOverhead }) {
           Linha vertical: popularidade alta a partir de {pct(m.corteMix, 1)} das unidades (70% da participação média de {m.linhas.length} itens).
           Linha horizontal: margem média de {brl(m.mcMedia)} por unidade.
           {todos ? ` Consolidado: o mesmo produto somado em ${lista(canais)}, cada um com o custo do seu canal.` : regra && ` Custo do ${canal}: ${pct(regra.pct)} da venda (promoções + taxas + marketing da plataforma; ${regra.origem}) e imposto de ${pct(regra.imposto, 0)}.`}
-          {' '}CMV {incluirOverhead ? 'total (com overhead)' : 'direto'} da ficha; kits e duplas usam a média dos sabores.
+          {' '}CMV {incluirOverhead ? 'total (com overhead)' : 'direto'} da ficha; kits e duplas usam a média dos sabores; BITES = 1/4 do MINI do mesmo sabor; Wafer pelo custo de compra. Sacolas e embalagens ficam fora.
         </div>
       </div>
 
