@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../supabase'
-import { RefreshCw, Save, AlertTriangle, Check, Trash2 } from 'lucide-react'
+import { RefreshCw, Save, AlertTriangle, Check, Trash2, Download } from 'lucide-react'
 import { ocultoSazonal } from '../lib/sazonal'
+import { baixarXlsx } from '../lib/xlsx'
 import { CATEGORIAS_BASE } from '../lib/categorias'
 
 // Logística › Delivery BV: contagem diária do estoque do delivery da Bela Vista
@@ -310,6 +311,46 @@ function Situacao({ data: dataSel, setData, contagens, produtos, custos, demanda
     onExcluido()
   }
 
+  // Mesma tabela da tela, em Excel: uma linha por SKU, linha de total e os SKUs não contados no fim
+  function exportar() {
+    const fmtDataCompleta = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : ''
+    const obs = l => [
+      alertaValidade(l.validade) === 'danger' ? 'Vencida ou vence no dia'
+        : alertaValidade(l.validade) === 'warning' ? `Vence antes da próxima contagem (${fmtData(ultimoCoberto)})` : '',
+      l.semCusto && l.total > 0 ? 'Sem custo' : '',
+    ].filter(Boolean).join(' · ')
+    const rows = linhas.map(l => ({
+      categoria: l.categoria, produto: l.nome || l.sku, sku: l.sku,
+      geladeira: l.geladeira || 0, armazenagem: l.armazenagem || 0, total: l.total,
+      validade: fmtDataCompleta(l.validade), demanda: l.demanda, falta: l.falta,
+      custo: l.custo || null, valor: l.custo ? l.valor : null, obs: obs(l),
+    }))
+    rows.push({
+      categoria: 'TOTAL', produto: `${linhas.length} produtos`, sku: '',
+      geladeira: somar(linhas, 'geladeira'), armazenagem: somar(linhas, 'armazenagem'), total: somar(linhas, 'total'),
+      validade: '', demanda: somar(linhas, 'demanda'), falta: somar(linhas, 'falta'), custo: null, valor: somar(linhas, 'valor'),
+      obs: `Contagem de ${fmtDataDia(data)} · demanda a cobrir ${cobertos.map(d => ROT_DIA[d]).join('+')}${quem ? ` · contado por ${quem}` : ''}`,
+    })
+    if (naoContados.length) rows.push({ categoria: 'Não contados', produto: naoContados.map(p => p.nome).join(', '), obs: 'Sem contagem neste dia' })
+    baixarXlsx({
+      nomeArquivo: `Delivery_BV_situacao_${data}`, aba: `Situação ${fmtData(data).replace('/', '-')}`, linhas: rows,
+      colunas: [
+        { header: 'Categoria', key: 'categoria', largura: 18 },
+        { header: 'Produto', key: 'produto', largura: 36 },
+        { header: 'SKU', key: 'sku', largura: 14 },
+        { header: 'Geladeira', key: 'geladeira', tipo: 'numero', largura: 11 },
+        { header: 'Armazenagem', key: 'armazenagem', tipo: 'numero', largura: 13 },
+        { header: 'Total', key: 'total', tipo: 'numero', largura: 9 },
+        { header: 'Validade armaz.', key: 'validade', largura: 15 },
+        { header: 'Demanda', key: 'demanda', tipo: 'numero', largura: 10 },
+        { header: 'Falta produzir', key: 'falta', tipo: 'numero', largura: 14 },
+        { header: 'Custo un.', key: 'custo', tipo: 'moeda', largura: 12 },
+        { header: 'Valor', key: 'valor', tipo: 'moeda', largura: 13 },
+        { header: 'Observação', key: 'obs', largura: 48 },
+      ],
+    })
+  }
+
   const grupos = []
   for (const l of linhas) {
     if (grupos.at(-1)?.cat !== l.categoria) grupos.push({ cat: l.categoria, itens: [] })
@@ -327,6 +368,7 @@ function Situacao({ data: dataSel, setData, contagens, produtos, custos, demanda
           Demanda a cobrir: <b>{cobertos.map(d => ROT_DIA[d]).join('+')}</b> (previsão de delivery)
           {quem && <> · contado por {quem}</>}
         </div>
+        <button className="btn btn-outline btn-sm" onClick={exportar} title="Baixar a situação deste dia em Excel"><Download size={13} /> Excel</button>
         <button className="btn btn-ghost btn-sm" onClick={excluir} title="Excluir a contagem deste dia"><Trash2 size={13} /></button>
       </div>
 

@@ -61,6 +61,7 @@ export async function baixarXlsx({ nomeArquivo, aba = 'Planilha1', colunas, linh
       if (c.tipo === 'texto' || c.tipo === undefined) {
         return `<c r="${ref}" s="${s}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`
       }
+      if (v == null || v === '') return `<c r="${ref}" s="${s}"/>`   // sem valor: célula vazia, não zero
       const num = Number(v) || 0
       return `<c r="${ref}" s="${s}"><v>${num}</v></c>`
     }).join('')
