@@ -27,8 +27,8 @@ export function lerRelatorioMercadoPago(texto) {
 // e uma linha por venda (as linhas seguintes sem número são os itens dela). Devolve null se não for essa planilha.
 // Colunas usadas: Data da transação ("28 nov 16:49 hs", sem ano: o ano vem do título), Estado, Recebimento (valor
 // da venda), Tarifas e impostos, Cancelamentos e reembolsos, Canal de venda, Ferramenta de pagamento (Point ou
-// Código QR = maquininha do caixa), Loja e Caixa. "Total a receber" não é usado: em vendas de vários itens ele
-// não bate com recebimento − tarifas.
+// Código QR = maquininha do caixa), Loja e Caixa. Recebimento é o preço cheio dos itens; "Total a receber" já vem
+// com o desconto dado na maquininha (pacote ou item): a diferença vira desconto ao cliente (Promoções).
 const MESES_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const mesPt = s => MESES_PT.indexOf(String(s || '').slice(0, 3).toLowerCase()) + 1
 export async function lerVendasMercadoPagoXlsx(dados) {
@@ -40,7 +40,7 @@ export async function lerVendasMercadoPagoXlsx(dados) {
   const cabX = linhas[h].map(txt)
   const c = re => cabX.findIndex(x => re.test(x))
   const ix = { id: c(/^n[uú]mero da transa/i), data: c(/^data da transa/i), estado: c(/^estado$/i), valor: c(/^recebimento$/i),
-    tarifas: c(/^tarifas/i), cancel: c(/^cancelamentos/i), canalVenda: c(/^canal de venda$/i), ferramenta: c(/^ferramenta de pagamento$/i),
+    tarifas: c(/^tarifas/i), cancel: c(/^cancelamentos/i), aReceber: c(/^total a receber$/i), canalVenda: c(/^canal de venda$/i), ferramenta: c(/^ferramenta de pagamento$/i),
     loja: c(/^loja$/i), caixa: c(/^caixa$/i) }
   if ([ix.id, ix.data, ix.valor, ix.loja, ix.caixa, ix.ferramenta].some(i => i < 0)) {
     throw new Error('Planilha de Vendas do Mercado Pago sem as colunas esperadas (Data da transação, Recebimento, Ferramenta de pagamento, Loja, Caixa).')
@@ -54,7 +54,7 @@ export async function lerVendasMercadoPagoXlsx(dados) {
   const status = e => /aprovad/i.test(e) ? 'approved' : /parcial/i.test(e) ? 'partially_refunded' : /devolvid|reembols|estornad/i.test(e) ? 'refunded' : 'rejected'
   const num = v => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.'))) || 0
   const cab = ['date_created', 'status', 'transaction_amount', 'mercadopago_fee', 'amount_refunded', 'net_received_amount',
-    'marketplace', 'description', 'poi_type', 'pos_name']
+    'marketplace', 'description', 'poi_type', 'pos_name', 'coupon_fee']
   const saida = [], vistas = new Set()
   for (const l of linhas.slice(h + 1)) {
     if (!l || !txt(l[ix.id])) continue   // linhas de item da venda de cima
@@ -66,11 +66,16 @@ export async function lerVendasMercadoPagoXlsx(dados) {
     if (!m) continue
     const valor = num(l[ix.valor]), tarifas = num(l[ix.tarifas]), cancel = num(l[ix.cancel])
     const ferr = txt(l[ix.ferramenta])
+    const st = status(txt(l[ix.estado]))
+    // desconto dado na maquininha: o que deveria cair (recebimento − tarifas − devolução) menos o Total a receber.
+    // Só em venda aprovada e com a coluna preenchida; devoluções seguem em amount_refunded.
+    const aRec = ix.aReceber >= 0 && txt(l[ix.aReceber]) !== '' ? num(l[ix.aReceber]) : null
+    const desc = st === 'approved' && aRec != null ? Math.max(0, r2(valor + tarifas - Math.abs(cancel) - aRec)) : 0
     saida.push([
       `${d[1].padStart(2, '0')}/${String(m).padStart(2, '0')}/${anoDo(m)} ${d[3].padStart(2, '0')}:${d[4]}:00`,
-      status(txt(l[ix.estado])), valor, tarifas, Math.abs(cancel), r2(valor + tarifas),
+      st, valor, tarifas, Math.abs(cancel), r2(valor + tarifas - desc),
       ix.canalVenda >= 0 ? txt(l[ix.canalVenda]) : '', txt(l[ix.loja]),
-      /^point$/i.test(ferr) ? 'POINT' : /c[oó]digo qr/i.test(ferr) ? 'INSTORE' : ferr, txt(l[ix.caixa]),
+      /^point$/i.test(ferr) ? 'POINT' : /c[oó]digo qr/i.test(ferr) ? 'INSTORE' : ferr, txt(l[ix.caixa]), -desc,
     ])
   }
   return agruparVendasMP(cab, saida)
