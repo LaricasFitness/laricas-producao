@@ -367,21 +367,28 @@ async function liberacoesMP(passo, de, ate, arquivo) {
     const sep = (linhas[0].match(/;/g) || []).length >= (linhas[0].match(/,/g) || []).length ? ';' : ','
     const cab = linhas[0].split(sep).map(s => s.replace(/"/g, '').trim())
     const idx = k => cab.indexOf(k), num = s => Number(String(s || '0').replace(/"/g, '')) || 0
-    const grupos = {}, saldos = []
+    const grupos = {}, saldos = [], porAprovacao = {}
     for (const l of linhas.slice(1)) {
       const c = l.split(sep).map(s => s.replace(/"/g, '').trim())
       const tipo = c[idx('RECORD_TYPE')] || '?', desc = c[idx('DESCRIPTION')] || '?'
       const k = `${tipo}|${desc}`, g = grupos[k] = grupos[k] || { n: 0, credito: 0, debito: 0 }
       g.n++; g.credito += num(c[idx('NET_CREDIT_AMOUNT')]); g.debito += num(c[idx('NET_DEBIT_AMOUNT')])
+      // vendas liberadas por mês de aprovação e origem: vendido num mês e liberado em outro = estava a liberar
+      if (desc === 'payment') {
+        const ka = `${(c[idx('TRANSACTION_APPROVAL_DATE')] || '').slice(0, 7) || '?'}|${c[idx('BUSINESS_UNIT')] || '?'}|${c[idx('SUB_UNIT')] || '?'}|${c[idx('PAYMENT_METHOD_TYPE')] || '?'}`
+        const a = porAprovacao[ka] = porAprovacao[ka] || { n: 0, liquido: 0, bruto: 0 }
+        a.n++; a.liquido += num(c[idx('NET_CREDIT_AMOUNT')]) - num(c[idx('NET_DEBIT_AMOUNT')]); a.bruto += num(c[idx('GROSS_AMOUNT')])
+      }
       if (idx('BALANCE_AMOUNT') >= 0) saldos.push({ data: c[idx('DATE')], saldo: num(c[idx('BALANCE_AMOUNT')]), tipo, desc, valor: num(c[idx('NET_CREDIT_AMOUNT')]) - num(c[idx('NET_DEBIT_AMOUNT')]) })
     }
     for (const g of Object.values(grupos)) { g.credito = Math.round(g.credito * 100) / 100; g.debito = Math.round(g.debito * 100) / 100 }
+    for (const a of Object.values(porAprovacao)) { a.liquido = Math.round(a.liquido * 100) / 100; a.bruto = Math.round(a.bruto * 100) / 100 }
     // 1ª linha sem descrição = saldo inicial; linha final sem descrição = total. Saldo final = inicial + movimentos
     const movs = saldos.filter(s => s.desc && s.desc !== '?')
     const inicial = saldos[0] && (!saldos[0].desc || saldos[0].desc === '?') ? saldos[0].valor : 0
     const final = Math.round((inicial + movs.reduce((t, s) => t + s.valor, 0)) * 100) / 100
     const saques = movs.filter(s => /^(payout|withdraw)/i.test(s.desc)).map(s => ({ data: s.data, valor: s.valor }))
-    return { cabecalho: cab, linhas: linhas.length - 1, grupos, inicial, final, saques }
+    return { cabecalho: cab, linhas: linhas.length - 1, grupos, porAprovacao, inicial, final, saques }
   }
   throw new Error('Passo inválido')
 }
