@@ -51,7 +51,8 @@ export async function lerVendasMercadoPagoXlsx(dados) {
   if (!per) throw new Error('Planilha de Vendas do Mercado Pago: não achei o período no título (ex.: "Vendas de 1 nov 2026 a 30 nov 2026").')
   const [mIni, aIni, aFim] = [mesPt(per[1]), +per[2], +per[4]]
   const anoDo = m => (aIni === aFim || m >= mIni ? aIni : aFim)
-  const status = e => /aprovad/i.test(e) ? 'approved' : /parcial/i.test(e) ? 'partially_refunded' : /devolvid|reembols|estornad/i.test(e) ? 'refunded' : 'rejected'
+  // planilhas antigas trazem "Nota fiscal emitida com sucesso" ou "Processando" em vendas aprovadas (agosto e setembro/26)
+  const status = e => /aprovad|nota fiscal emitida|processand/i.test(e) ? 'approved' : /parcial/i.test(e) ? 'partially_refunded' : /devolvid|reembols|estornad/i.test(e) ? 'refunded' : 'rejected'
   const num = v => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\./g, '').replace(',', '.'))) || 0
   const cab = ['date_created', 'status', 'transaction_amount', 'mercadopago_fee', 'amount_refunded', 'net_received_amount',
     'marketplace', 'description', 'poi_type', 'pos_name', 'coupon_fee']
