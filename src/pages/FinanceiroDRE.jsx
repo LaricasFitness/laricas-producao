@@ -316,23 +316,36 @@ function ProvaCompetencia({ d, fechado }) {
       linha('receber:pagarme', 0, Math.round((pm.liquido - saiu) * 100) / 100, { liquido: pm.liquido, recebiveis: pm.recebiveis, repasses: saiu, fonte: api != null ? 'API' : 'caixa do Bling', caixa: rep, saques: pm.extrato?.transferencias || null })
     } catch (e) { avisos.push(`Pagar.me: ${erroMsg(e)}`) }
     try {
-      // Mercado Pago: saldo no começo e no fim do mês pelo relatório de liberações (extrato do saldo) da API
+      // Mercado Pago: saldo disponível no começo e no fim do mês pelo relatório de liberações (extrato do saldo) da API,
+      // mais as vendas aprovadas e ainda não liberadas (Mercado Livre espera a entrega): as aprovadas até o fim do mês
+      // anterior liberadas neste mês, e as aprovadas até o fim deste mês liberadas depois (relatório seguinte, até 40 dias)
       setOcupado('Extrato do Mercado Pago…')
       const base = { acao: 'mercadopago', de: d.mes + '-01', ate: mais1(fim) }
       const cfg = await chamarFin({ ...base, passo: 'config' })
       if (cfg.erroConfig) await chamarFin({ ...base, passo: 'configurar' })
-      const acha = l => (l || []).find(x => String(x.de || '').slice(0, 10) === base.de && String(x.ate || '').slice(0, 10) === base.ate && x.arquivo)
-      let rel = acha((await chamarFin({ ...base, passo: 'listar' })).lista)
-      if (!rel) {
-        await chamarFin({ ...base, passo: 'criar' })
-        for (let i = 0; i < 24 && !rel; i++) { await new Promise(r => setTimeout(r, 5000)); rel = acha((await chamarFin({ ...base, passo: 'listar' })).lista) }
+      const relMP = async (de, ate, aceita) => {
+        const q = { ...base, de, ate }
+        const acha = l => (l || []).filter(x => x.arquivo && String(x.de || '').slice(0, 10) === de && aceita(String(x.ate || '').slice(0, 10))).sort((a, b) => String(b.ate).localeCompare(String(a.ate)))[0]
+        let rel = acha((await chamarFin({ ...q, passo: 'listar' })).lista)
+        if (!rel) {
+          await chamarFin({ ...q, passo: 'criar' })
+          for (let i = 0; i < 24 && !rel; i++) { await new Promise(r => setTimeout(r, 5000)); rel = acha((await chamarFin({ ...q, passo: 'listar' })).lista) }
+        }
+        if (!rel) throw new Error('o relatório de liberações ainda não ficou pronto; tente "Recalcular" em alguns minutos')
+        return { arquivo: rel.arquivo, ate: String(rel.ate).slice(0, 10), ...await chamarFin({ ...q, passo: 'ler', arquivo: rel.arquivo }) }
       }
-      if (!rel) throw new Error('o relatório de liberações ainda não ficou pronto; tente "Recalcular" em alguns minutos')
-      const x = await chamarFin({ ...base, passo: 'ler', arquivo: rel.arquivo })
       const r2 = v => Math.round(v * 100) / 100
-      const ini = r2(x.inicial || 0), fimS = r2(x.final || 0)
+      const aLiberar = (rel, ateMes) => r2(Object.entries(rel.porAprovacao || {}).filter(([k]) => k.slice(0, 7) <= ateMes).reduce((t, [, a]) => t + a.liquido, 0))
+      const x = await relMP(base.de, base.ate, a => a === base.ate)
+      const mesAnt = fimAnt.slice(0, 7)
+      const libIni = aLiberar(x, mesAnt)
+      // relatório seguinte: do dia 1º do mês seguinte até 40 dias depois (ou até hoje); serve um já pronto que cubra 30 dias ou chegue a hoje
+      const ateProx = [mais1(new Date(Date.parse(fim) + 40 * 864e5).toISOString().slice(0, 10)), hoje].sort()[0]
+      const y = base.ate < hoje ? await relMP(base.ate, ateProx, a => a >= ateProx || a >= new Date(Date.parse(fim) + 31 * 864e5).toISOString().slice(0, 10)) : null
+      const libFim = y ? aLiberar(y, d.mes) : 0
+      const ini = r2((x.inicial || 0) + libIni), fimS = r2((x.final || 0) + libFim)
       const saques = r2((x.saques || []).reduce((t, s) => t - s.valor, 0))
-      linha('receber:mercadopago', ini, fimS, { arquivo: rel.arquivo, linhas: x.linhas, saques, grupos: x.grupos })
+      linha('receber:mercadopago', ini, fimS, { arquivo: x.arquivo, linhas: x.linhas, saques, grupos: x.grupos, disponivel_ini: r2(x.inicial || 0), disponivel_fim: r2(x.final || 0), a_liberar_ini: libIni, a_liberar_fim: libFim, a_liberar_ate: y?.ate || null })
     } catch (e) { avisos.push(`Mercado Pago: ${erroMsg(e)}`) }
     try {
       // mídia: na DRE pela planilha da agência; no caixa pelas faturas de Tráfego Pago
@@ -388,7 +401,7 @@ function ProvaCompetencia({ d, fechado }) {
               {it.calc && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}><br />{it.calc}</span>}
               {it.detalhe?.contas_fim != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · {it.detalhe.contas_ini} → {it.detalhe.contas_fim} contas{it.detalhe.parciais ? ` (${it.detalhe.parciais} com pagamento parcial: valor cheio)` : ''}</span>}
               {it.detalhe?.liquido != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · líquido {brl(it.detalhe.liquido)} ({it.detalhe.recebiveis} recebíveis) − saques {brl(it.detalhe.repasses)}{it.detalhe.fonte ? ` (${it.detalhe.fonte}${it.detalhe.fonte === 'API' && Math.abs(it.detalhe.caixa - it.detalhe.repasses) >= 0.01 ? `; no caixa do Bling ${brl(it.detalhe.caixa)}` : ''})` : ''}</span>}
-              {it.detalhe?.arquivo && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · extrato do Mercado Pago ({it.detalhe.linhas} movimentos; saques no mês {brl(it.detalhe.saques)})</span>}
+              {it.detalhe?.arquivo && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · extrato do Mercado Pago ({it.detalhe.linhas} movimentos; saques no mês {brl(it.detalhe.saques)}){it.detalhe.a_liberar_ini != null && <> · disponível {brl(it.detalhe.disponivel_ini)} → {brl(it.detalhe.disponivel_fim)} + a liberar {brl(it.detalhe.a_liberar_ini)} → {brl(it.detalhe.a_liberar_fim)}{it.detalhe.a_liberar_ate ? ` (liberações até ${dt(new Date(Date.parse(it.detalhe.a_liberar_ate) - 864e5).toISOString().slice(0, 10))})` : ''}</>}</span>}
               {it.detalhe?.recargas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · recargas {brl(it.detalhe.recargas)} − consumo {brl(it.detalhe.consumo)}</span>}
               {it.detalhe?.paga != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · na DRE {brl(it.detalhe.dre)} − paga {brl(it.detalhe.paga)}</span>}
               {it.detalhe?.entradas != null && <span style={{ fontSize: 11, color: 'var(--gray-500)' }}> · entradas {brl(it.detalhe.entradas)} − contas {brl(it.detalhe.contas)}</span>}</td>
