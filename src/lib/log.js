@@ -1,7 +1,6 @@
 import { supabase } from '../supabase'
-import { atualizarStatusPedido } from './data'
+import { excluirRecebimento } from './recebimento'
 import { excluirProducao } from './producao'
-import { mesFechado, avisoMesFechado } from './cmv'
 
 function getUsuario() {
   try { return JSON.parse(sessionStorage.getItem('usuario')) } catch { return null }
@@ -62,20 +61,7 @@ export async function reverterAcao(logEntry) {
       await supabase.from('pedidos_grafica').delete().eq('id', registro_id)
     }
     else if (acao === 'recebimento') {
-      // Cadeado fechado: não desfaz (o estoque seria baixado e o registro ficaria)
-      const { data: atual } = await supabase.from('recebimentos').select('*').eq('id', registro_id).maybeSingle()
-      if (atual?.conferido_em) return { ok: false, erro: 'Recebimento conferido (cadeado fechado). Peça a um administrador para abrir o cadeado antes de desfazer.' }
-      // Mês fechado no CMV: a compra já está no estoque congelado
-      if (atual?.data_recebimento && await mesFechado(atual.data_recebimento)) return { ok: false, erro: avisoMesFechado(atual.data_recebimento) }
-      const itens = dados_anteriores?.itens || []
-      for (const item of itens) {
-        const { data: emb } = await supabase.from('embalagens').select('estoque_atual').eq('id', item.embalagem_id).single()
-        if (emb) await supabase.from('embalagens').update({ estoque_atual: (emb.estoque_atual||0) - item.quantidade_recebida }).eq('id', item.embalagem_id)
-      }
-      const { data: rec } = await supabase.from('recebimentos').select('pedido_id').eq('id', registro_id).maybeSingle()
-      await supabase.from('recebimentos').delete().eq('id', registro_id)
-      // Entrega desfeita: o pedido volta a mostrar o que falta
-      if (rec?.pedido_id) await atualizarStatusPedido(rec.pedido_id)
+      await excluirRecebimento(registro_id)   // respeita cadeado e mês fechado
     }
 
     await supabase.from('log_acoes').update({ revertido: true, revertido_em: new Date().toISOString() }).eq('id', id)

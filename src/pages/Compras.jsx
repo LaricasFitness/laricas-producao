@@ -3,6 +3,8 @@ import { supabase } from '../supabase'
 import { recalcularCustoEmbalagem, recebidoPorPedido, atualizarStatusPedido } from '../lib/data'
 import { semOcultos } from '../lib/sazonal'
 import { registrarAcao } from '../lib/log'
+import { excluirRecebimento } from '../lib/recebimento'
+import { useUmaVez } from '../lib/estoqueMP'
 import { lerBuscaNF, nfCombina, descreverBuscaNF } from '../lib/nf'
 import { BotaoCadeado, conferido, erroCadeado } from '../lib/cadeado'
 import { mesFechado, avisoMesFechado } from '../lib/cmv'
@@ -578,6 +580,24 @@ export default function Compras() {
 
   useEffect(() => { load() }, [ini, fim])
 
+  const umaVez = useUmaVez()
+  async function excluir(r) {
+    if (await mesFechado(r.data_recebimento)) { alert(avisoMesFechado(r.data_recebimento)); return }
+    const itens = (r.recebimento_itens || []).map(i => `• ${i.embalagens?.nome || i.nome_livre || 'Item'} — ${fmt(i.quantidade_recebida)} un`)
+    const lista = itens.slice(0, 8).join('\n') + (itens.length > 8 ? `\n• e mais ${itens.length - 8}` : '')
+    const avisos = [
+      'O saldo e o custo médio serão recalculados.',
+      r.pedido_id && 'O pedido à gráfica volta a mostrar estes itens como não entregues.',
+      parseFloat(r.valor_pago) > 0 && `Há ${fmtR(parseFloat(r.valor_pago))} registrado como pago, que também será apagado.`,
+    ].filter(Boolean).join('\n')
+    if (!window.confirm(`Excluir o recebimento de ${new Date(r.data_recebimento + 'T12:00:00').toLocaleDateString('pt-BR')}${r.numero_nf ? ` — NF ${r.numero_nf}` : ''}?\n\n${lista}\n\n${avisos}\n\nEsta ação não pode ser desfeita.`)) return
+    try {
+      const { semPreco } = await excluirRecebimento(r.id)
+      if (semPreco.length) alert(`Recebimento excluído.\n\nSem outra compra com preço, o custo atual foi mantido em: ${semPreco.join(', ')}. Confira no cadastro.`)
+    } catch (e) { alert(erroCadeado(e) || 'Erro ao excluir: ' + e.message) }
+    load()
+  }
+
   // Filtra recebimentos
   const base = busca ? (todosComNF || []).filter(r => nfCombina(r.numero_nf, busca)) : recebimentos
   const recFiltrados = base.filter(r => {
@@ -799,6 +819,12 @@ export default function Compras() {
                               <button className="btn btn-ghost btn-xs" title="Editar"
                                 onClick={e => { e.stopPropagation(); setEditando(r) }}>
                                 <Pencil size={12}/>
+                              </button>
+                            )}
+                            {!conferido(r) && (
+                              <button className="btn btn-ghost btn-xs" title="Excluir recebimento" style={{ color: 'var(--danger)' }}
+                                onClick={umaVez(e => { e.stopPropagation(); return excluir(r) })}>
+                                ✕
                               </button>
                             )}
                             <BotaoCadeado tabela="recebimentos" registro={r} onMudou={load} />
